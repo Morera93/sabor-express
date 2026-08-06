@@ -1,0 +1,85 @@
+FOTOS DE LOS PLATILLOS
+======================
+
+Hay dos formas de ponerle foto a un producto. La primera es la recomendada.
+
+
+FORMA 1 - DESDE EL PANEL  (recomendada, no hay que saber nada de archivos)
+--------------------------------------------------------------------------
+
+  1. Entra a http://localhost/sabor-express e inicia sesion como admin.
+  2. Menu lateral -> Productos.
+  3. "Agregar producto", o "Editar" si el producto ya existe.
+  4. En el campo Imagen, elegi la foto desde tu computadora.
+  5. Guardar.
+
+EL NOMBRE DEL ARCHIVO NO IMPORTA. Puede llamarse como sea: "IMG-WhatsApp
+2026 (1).JPG", "descarga.png", "foto final FINAL 2.jpeg"... El servidor le
+pone el nombre correcto solo, a partir del nombre del producto.
+
+  Ejemplo real:
+    subiste ....... IMG-WhatsApp 2026 (1).JPG
+    quedo como .... pizza-hawaiana-8d52c043.jpg
+
+Los numeros y letras del final son para que dos fotos distintas nunca se
+pisen entre si.
+
+Requisitos de la imagen:
+  * Formato JPG, PNG, WEBP o GIF.
+  * Menos de 3 MB.
+  * Se recomienda horizontal, proporcion 4:3 (por ejemplo 800 x 600 px).
+    Si tiene otra forma no pasa nada: el marco recorta y centra.
+
+Si subis una foto nueva a un producto que ya tenia, la anterior se borra
+sola del disco. No se acumula basura.
+
+Por seguridad, el servidor comprueba que el archivo sea de verdad una
+imagen: no alcanza con cambiarle la extension a otra cosa.
+
+
+FORMA 2 - COPIANDO ARCHIVOS A ESTA CARPETA  (solo para los 12 de ejemplo)
+--------------------------------------------------------------------------
+
+Los 12 productos que trae la base de ejemplo ya tienen escrito el nombre de
+archivo que esperan. Si preferis copiar las fotos a mano en vez de subirlas,
+tienen que llamarse EXACTAMENTE asi:
+
+  hamburguesa-clasica.jpg
+  hamburguesa-doble.jpg
+  papas-fritas.jpg
+  pizza-pepperoni.jpg
+  pizza-hawaiana.jpg
+  coca-cola.jpg
+  fresco-natural.jpg
+  cafe-chorreado.jpg
+  helado-vainilla.jpg
+  tres-leches.jpg
+  combo-burger.jpg
+  combo-pizza.jpg
+
+Copialas en esta misma carpeta (recursos/imagenes/) y recarga la pagina del
+menu: aparecen solas.
+
+Mientras un archivo no exista, el espacio de esa foto se ve en blanco. Eso
+no es un error: la pagina funciona igual.
+
+
+CAMBIAR EL NOMBRE QUE ESPERA UN PRODUCTO
+-----------------------------------------
+
+Casi nunca hace falta, porque la Forma 1 lo resuelve. Pero si queres
+apuntar un producto a un archivo con otro nombre, se hace en phpMyAdmin:
+
+  UPDATE productos
+  SET ruta_imagen = 'recursos/imagenes/mi-foto.png'
+  WHERE nombre = 'Pizza Hawaiana';
+
+La ruta siempre empieza con recursos/imagenes/
+
+
+NOTA SOBRE EL ARCHIVO .htaccess
+--------------------------------
+
+En esta carpeta hay un archivo .htaccess que impide que se ejecute codigo
+aca adentro, aunque alguien lograra subir algo que no sea una imagen.
+No lo borres.

@@ -1,0 +1,6 @@
+# Las imagenes que sube el administrador se sirven como archivos estaticos.
+# Aqui NUNCA se debe ejecutar codigo, aunque alguien logre subir un .php.
+php_flag engine off
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|cgi|pl|asp|aspx|shtml)$">
+  Require all denied
+</FilesMatch>

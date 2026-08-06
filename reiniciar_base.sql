@@ -1,0 +1,24 @@
+-- =====================================================
+-- SABOR EXPRESS - Reinicio de la base de datos
+--
+-- *** CUIDADO: ESTE SCRIPT SI BORRA TODO ***
+--
+-- Elimina la base sabor_express completa: pedidos, clientes, movimientos,
+-- los productos que hayas agregado y los cambios de precio que hayas hecho.
+-- NO SE PUEDE DESHACER.
+--
+-- Usalo solo si queres volver al estado de fabrica, por ejemplo para
+-- ensayar la demostracion desde cero.
+--
+-- Como usarlo:
+--   1. Importa PRIMERO este archivo   (borra la base)
+--   2. Importa DESPUES base_datos.sql (la vuelve a crear con los ejemplos)
+--
+-- Para el uso normal NO hace falta este archivo: base_datos.sql se puede
+-- reimportar cuantas veces quieras sin perder nada.
+--
+-- Antes de correrlo, si tenes datos que te importan, exportalos:
+--   phpMyAdmin -> sabor_express -> pestana Exportar -> Continuar
+-- =====================================================
+
+DROP DATABASE IF EXISTS sabor_express;
