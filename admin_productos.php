@@ -3,7 +3,7 @@
 
 require 'configuracion.php';
 require 'comunes/plantilla.php';
-requiere_admin();
+requiere_permiso('productos.ver');
 
 $errores = [];
 
@@ -32,6 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /* ----- Baja ----- */
     if ($accion === 'eliminar') {
+        /* Esconder el boton no alcanza: el POST se puede mandar igual */
+        requiere_permiso('productos.eliminar');
+
         $id       = (int) ($_POST['id'] ?? 0);
         $producto = buscar_producto($id);
 
@@ -40,18 +43,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         /* El detalle del pedido guarda copia del nombre y del precio, y su
-           producto_id queda en NULL: borrar no daña el historico de ventas. */
-        bd()->prepare('DELETE FROM productos WHERE producto_id = ? AND restaurante_id = ?')
-            ->execute([$id, ID_RESTAURANTE]);
+           producto_id queda en NULL: borrar no altera el historico de ventas. */
+        /* La baja y su anotacion en la bitacora van dentro de una transaccion,
+           y la foto se borra del disco solo cuando la base ya confirmo: si se
+           borraba antes y el DELETE fallaba, el producto quedaba sin imagen. */
+        $bd = bd();
+
+        try {
+            $bd->beginTransaction();
+
+            $bd->prepare('DELETE FROM productos WHERE producto_id = ? AND restaurante_id = ?')
+               ->execute([$id, ID_RESTAURANTE]);
+
+            registrar_movimiento('producto', 'eliminacion', 'Se elimino el producto "' . $producto['nombre'] . '"');
+
+            $bd->commit();
+        } catch (Throwable $ex) {
+            deshacer($bd);
+            redirigir('admin_productos.php?aviso=nosepudo');
+        }
 
         borrar_imagen_producto($producto['ruta_imagen']);
-        registrar_movimiento('producto', 'eliminacion', 'Se elimino el producto "' . $producto['nombre'] . '"');
-
         redirigir('admin_productos.php?aviso=eliminado');
     }
 
     /* ----- Alta y cambio ----- */
     if ($accion === 'guardar') {
+        requiere_permiso('productos.editar');
+
         $id           = (int) ($_POST['id'] ?? 0);
         $nombre       = trim((string) ($_POST['nombre'] ?? ''));
         $descripcion  = trim((string) ($_POST['descripcion'] ?? ''));
@@ -98,40 +117,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$errores) {
+            /* Se decide que imagen queda registrada y cual habria que borrar,
+               pero el borrado se hace DESPUES de que la base confirme: antes se
+               borraba primero y, si el guardado fallaba, la foto anterior ya no
+               estaba y el producto se quedaba sin ninguna. */
+            $imagen_anterior = $producto['ruta_imagen'] ?? null;
+            $imagen_a_borrar = null;
+
             if ($imagen_nueva !== null) {
-                borrar_imagen_producto($ruta_imagen);   // reemplaza la anterior
-                $ruta_imagen = $imagen_nueva;
+                $ruta_imagen     = $imagen_nueva;
+                $imagen_a_borrar = $imagen_anterior;   // se reemplaza
             } elseif ($quitar_imagen) {
-                borrar_imagen_producto($ruta_imagen);
-                $ruta_imagen = null;
+                $ruta_imagen     = null;
+                $imagen_a_borrar = $imagen_anterior;
             }
 
-            if ($producto) {
-                bd()->prepare(
-                    'UPDATE productos
-                     SET categoria_id = ?, nombre = ?, descripcion = ?, precio = ?,
-                         ruta_imagen = ?, disponible = ?
-                     WHERE producto_id = ? AND restaurante_id = ?'
-                )->execute([
-                    $categoria_id, $nombre, $descripcion ?: null, $precio,
-                    $ruta_imagen, $disponible, $id, ID_RESTAURANTE,
-                ]);
+            $bd = bd();
 
-                registrar_movimiento('producto', 'actualizacion', 'Se actualizo el producto "' . $nombre . '"');
-                redirigir('admin_productos.php?aviso=guardado');
+            try {
+                $bd->beginTransaction();
+
+                if ($producto) {
+                    $bd->prepare(
+                        'UPDATE productos
+                         SET categoria_id = ?, nombre = ?, descripcion = ?, precio = ?,
+                             ruta_imagen = ?, disponible = ?
+                         WHERE producto_id = ? AND restaurante_id = ?'
+                    )->execute([
+                        $categoria_id, $nombre, $descripcion ?: null, $precio,
+                        $ruta_imagen, $disponible, $id, ID_RESTAURANTE,
+                    ]);
+
+                    registrar_movimiento('producto', 'actualizacion', 'Se actualizo el producto "' . $nombre . '"');
+                } else {
+                    $bd->prepare(
+                        'INSERT INTO productos
+                         (restaurante_id, categoria_id, nombre, descripcion, precio, ruta_imagen, disponible)
+                         VALUES (?,?,?,?,?,?,?)'
+                    )->execute([
+                        ID_RESTAURANTE, $categoria_id, $nombre, $descripcion ?: null,
+                        $precio, $ruta_imagen, $disponible,
+                    ]);
+
+                    registrar_movimiento('producto', 'creacion', 'Se agrego el producto "' . $nombre . '"');
+                }
+
+                $bd->commit();
+            } catch (Throwable $ex) {
+                deshacer($bd);
+                /* La imagen que se acababa de subir ya no la referencia nadie */
+                borrar_imagen_producto($imagen_nueva);
+                $ruta_imagen = $imagen_anterior;
+                $errores[]   = 'No se pudo guardar el producto. Intentalo de nuevo.';
             }
 
-            bd()->prepare(
-                'INSERT INTO productos
-                 (restaurante_id, categoria_id, nombre, descripcion, precio, ruta_imagen, disponible)
-                 VALUES (?,?,?,?,?,?,?)'
-            )->execute([
-                ID_RESTAURANTE, $categoria_id, $nombre, $descripcion ?: null,
-                $precio, $ruta_imagen, $disponible,
-            ]);
-
-            registrar_movimiento('producto', 'creacion', 'Se agrego el producto "' . $nombre . '"');
-            redirigir('admin_productos.php?aviso=creado');
+            if (!$errores) {
+                borrar_imagen_producto($imagen_a_borrar);
+                redirigir('admin_productos.php?aviso=' . ($producto ? 'guardado' : 'creado'));
+            }
         }
 
         /* Si hubo errores se vuelve a mostrar el formulario con lo escrito */
@@ -174,7 +217,7 @@ if (!isset($formulario)) {
     }
 }
 
-$mostrar_formulario = isset($formulario);
+$mostrar_formulario = isset($formulario) && puede('productos.editar');
 
 /* Listado */
 $consulta = bd()->prepare(
@@ -195,12 +238,13 @@ $avisos = [
     'eliminado' => ['ok',    'Producto eliminado.'],
     'noexiste'  => ['error', 'Ese producto ya no existe.'],
     'expirado'  => ['error', 'La sesion expiro y no se guardo el cambio.'],
+    'nosepudo'  => ['error', 'No se pudo eliminar el producto. Intentalo de nuevo.'],
 ];
 ?>
 
 <div class="titulo-fila">
   <h1 class="titulo">Productos</h1>
-  <?php if (!$mostrar_formulario): ?>
+  <?php if (!$mostrar_formulario && puede('productos.editar')): ?>
     <a class="boton boton-principal" href="admin_productos.php?accion=nuevo">Agregar producto</a>
   <?php endif; ?>
 </div>
@@ -316,13 +360,20 @@ $avisos = [
               </td>
               <td>
                 <div class="fila-accion">
-                  <a class="boton boton-linea" href="admin_productos.php?accion=editar&id=<?= (int) $producto['producto_id'] ?>">Editar</a>
-                  <form method="post" onsubmit="return confirm('Eliminar &quot;<?= esc($producto['nombre']) ?>&quot;? Esta accion no se puede deshacer.')">
-                    <?= campo_token() ?>
-                    <input type="hidden" name="accion" value="eliminar">
-                    <input type="hidden" name="id" value="<?= (int) $producto['producto_id'] ?>">
-                    <button class="boton boton-linea boton-plano" type="submit">Eliminar</button>
-                  </form>
+                  <?php if (puede('productos.editar')): ?>
+                    <a class="boton boton-linea" href="admin_productos.php?accion=editar&id=<?= (int) $producto['producto_id'] ?>">Editar</a>
+                  <?php endif; ?>
+                  <?php if (puede('productos.eliminar')): ?>
+                    <form method="post" onsubmit="return confirm('Eliminar ' + <?= esc_js($producto['nombre']) ?> + '? Esta accion no se puede deshacer.')">
+                      <?= campo_token() ?>
+                      <input type="hidden" name="accion" value="eliminar">
+                      <input type="hidden" name="id" value="<?= (int) $producto['producto_id'] ?>">
+                      <button class="boton boton-linea boton-plano" type="submit">Eliminar</button>
+                    </form>
+                  <?php endif; ?>
+                  <?php if (!puede('productos.editar')): ?>
+                    <span class="suave" style="font-size:12px">Solo lectura</span>
+                  <?php endif; ?>
                 </div>
               </td>
             </tr>

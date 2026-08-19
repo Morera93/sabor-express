@@ -40,22 +40,22 @@ imagen: no alcanza con cambiarle la extension a otra cosa.
 FORMA 2 - COPIANDO ARCHIVOS A ESTA CARPETA  (solo para los 12 de ejemplo)
 --------------------------------------------------------------------------
 
-Los 12 productos que trae la base de ejemplo ya tienen escrito el nombre de
-archivo que esperan. Si preferis copiar las fotos a mano en vez de subirlas,
-tienen que llamarse EXACTAMENTE asi:
+Las 12 fotos de ejemplo YA VIENEN en esta carpeta y la base de ejemplo ya
+apunta a ellas, asi que no hay que hacer nada. Si queres reemplazar alguna
+a mano, el archivo nuevo tiene que llamarse EXACTAMENTE asi:
 
-  hamburguesa-clasica.jpg
-  hamburguesa-doble.jpg
-  papas-fritas.jpg
-  pizza-pepperoni.jpg
-  pizza-hawaiana.jpg
-  coca-cola.jpg
-  fresco-natural.jpg
-  cafe-chorreado.jpg
-  helado-vainilla.jpg
-  tres-leches.jpg
-  combo-burger.jpg
-  combo-pizza.jpg
+  hamburguesa-clasica-11185a36.png
+  hamburguesa-doble-263c7bda.webp
+  papas-fritas-beaa07c6.jpg
+  pizza-pepperoni-f44ac8c6.webp
+  pizza-hawaiana-b1381da6.webp
+  coca-cola-600-ml-fb3a52b7.webp
+  fresco-natural-cc47489f.png
+  cafe-08ab548e.jpg
+  helado-de-vainilla-d96f85d1.png
+  tres-leches-03ffb4d7.png
+  combo-burger-2d68376c.jpg
+  combo-pizza-06c36f32.png
 
 Copialas en esta misma carpeta (recursos/imagenes/) y recarga la pagina del
 menu: aparecen solas.

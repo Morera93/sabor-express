@@ -24,13 +24,14 @@ $errores     = [];
 
 /* Valores del formulario (se conservan si la validacion falla) */
 $datos = [
-    'nombre'    => '',
-    'telefono'  => '',
-    'correo'    => '',
-    'tipo'      => 'llevar',
-    'pago'      => 'efectivo',
-    'direccion' => '',
-    'notas'     => '',
+    'nombre'      => '',
+    'telefono'    => '',
+    'correo'      => '',
+    'tipo'        => 'llevar',
+    'pago'        => 'sinpe',
+    'comprobante' => '',
+    'direccion'   => '',
+    'notas'       => '',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -46,8 +47,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!in_array($datos['tipo'], TIPOS_PEDIDO, true)) {
         $datos['tipo'] = 'llevar';
     }
-    if (!in_array($datos['pago'], METODOS_PAGO, true)) {
-        $datos['pago'] = 'efectivo';
+    /* En la tienda el unico metodo es SINPE. Efectivo no aplica porque nadie
+       esta cobrando del otro lado, y tarjeta necesita una pasarela que todavia
+       no existe. Se fuerza aqui aunque el formulario ya lo limite: los campos
+       del navegador se pueden manipular. */
+    if (!in_array($datos['pago'], METODOS_PAGO_CLIENTE, true)) {
+        $datos['pago'] = 'sinpe';
+    }
+
+    /* Comprobante del SINPE: sin el no se genera el pedido */
+    if ($datos['comprobante'] === '') {
+        $errores[] = 'Escribi el numero de comprobante del SINPE. '
+                   . 'Sin ese dato no se puede generar el pedido.';
+    } else {
+        $comprobante = normalizar_comprobante($datos['comprobante']);
+        if ($comprobante === null) {
+            $errores[] = 'El comprobante del SINPE no parece valido: '
+                       . 'tiene que tener entre 6 y 25 digitos.';
+        } else {
+            $datos['comprobante'] = $comprobante;
+        }
     }
 
     /* Nombre: obligatorio, nombre y apellidos, solo letras */
@@ -107,37 +126,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $bd->beginTransaction();
 
-            /* Cliente: se identifica por telefono. Si ya pidio antes se actualiza. */
-            $consulta = $bd->prepare(
-                'SELECT cliente_id FROM clientes WHERE restaurante_id = ? AND telefono = ?'
+            /* Cliente: se identifica por telefono. Si ya pidio antes se actualiza.
+               Vive en configuracion.php porque el panel hace exactamente lo mismo. */
+            $cliente_id = cliente_por_telefono(
+                $bd,
+                $datos['nombre'],
+                $datos['telefono'],
+                $datos['correo']
             );
-            $consulta->execute([ID_RESTAURANTE, $datos['telefono']]);
-            $cliente = $consulta->fetch();
 
-            if ($cliente) {
-                $cliente_id = (int) $cliente['cliente_id'];
-                $bd->prepare('UPDATE clientes SET nombre = ?, correo = ? WHERE cliente_id = ?')
-                   ->execute([$datos['nombre'], $datos['correo'], $cliente_id]);
-            } else {
-                $bd->prepare(
-                    'INSERT INTO clientes (restaurante_id, nombre, telefono, correo) VALUES (?,?,?,?)'
-                )->execute([ID_RESTAURANTE, $datos['nombre'], $datos['telefono'], $datos['correo']]);
-                $cliente_id = (int) $bd->lastInsertId();
-            }
-
-            /* Codigo corto y unico, tipo SE-1548 */
-            $verificar = $bd->prepare('SELECT 1 FROM pedidos WHERE codigo = ?');
-            do {
-                $codigo = 'SE-' . random_int(1000, 9999);
-                $verificar->execute([$codigo]);
-            } while ($verificar->fetch());
+            /* Codigo corto y libre, tipo SE-1548 */
+            $codigo = codigo_pedido_libre($bd);
 
             $bd->prepare(
                 'INSERT INTO pedidos
                  (restaurante_id, cliente_id, codigo, tipo, direccion_entrega,
-                  subtotal, iva, costo_envio, total, metodo_pago, pagado,
-                  notas, fecha_pedido)
-                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
+                  subtotal, iva, costo_envio, total, metodo_pago, referencia_pago,
+                  pagado, notas, fecha_pedido)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
             )->execute([
                 ID_RESTAURANTE,
                 $cliente_id,
@@ -149,6 +155,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $totales['envio'],
                 $totales['total'],
                 $datos['pago'],
+                $datos['comprobante'],
+                /* Nace SIN cobrar: el comprobante es lo que el cliente dice
+                   haber pagado, no una prueba. Lo confirma el personal contra
+                   el banco. Cuando exista la pasarela, ese paso lo hara ella. */
                 0,
                 $datos['notas'] ?: null,
                 $ahora,
@@ -192,7 +202,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $totales = totales_pedido($subtotal, $datos['tipo']);
 $envio   = (float) $restaurante['costo_envio'];
 
-pagina_inicio('Confirmar pedido', 'confirmar');
+/* La confirmacion es el ultimo paso del carrito, asi que se deja iluminada esa
+   opcion del menu. Antes se pasaba 'confirmar', que no existe entre las
+   opciones de plantilla.php, y no se resaltaba ninguna. */
+pagina_inicio('Confirmar pedido', 'carrito');
 ?>
 
 <h1 class="titulo">Confirmacion del pedido</h1>
@@ -237,20 +250,48 @@ pagina_inicio('Confirmar pedido', 'confirmar');
     </div>
 
     <div class="tarjeta seccion">
-      <h3>Metodo de pago</h3>
+      <h3>Pago</h3>
+
       <label class="opcion">
-        <input type="radio" name="pago" value="efectivo" <?= $datos['pago'] === 'efectivo' ? 'checked' : '' ?>>
-        <span>Efectivo</span>
+        <input type="radio" name="pago" value="sinpe" checked>
+        <span>Sinpe Movil <small>(unico metodo disponible en linea)</small></span>
       </label>
-      <label class="opcion">
-        <input type="radio" name="pago" value="tarjeta" <?= $datos['pago'] === 'tarjeta' ? 'checked' : '' ?>>
-        <span>Tarjeta de debito / credito</span>
+
+      <?php /* Tarjeta se muestra para que se entienda que esta prevista, pero
+               no se puede elegir: falta la pasarela de pagos. */ ?>
+      <label class="opcion desactivada">
+        <input type="radio" disabled>
+        <span>Tarjeta de debito / credito
+          <small>Proximamente &mdash; requiere pasarela de pagos</small>
+        </span>
       </label>
-      <label class="opcion">
-        <input type="radio" name="pago" value="sinpe" <?= $datos['pago'] === 'sinpe' ? 'checked' : '' ?>>
-        <span>Sinpe Movil</span>
+
+      <div class="caja-sinpe">
+        <div class="sinpe-linea">
+          <span>Transferi a</span>
+          <b class="num"><?= esc(SINPE_NUMERO) ?></b>
+        </div>
+        <div class="sinpe-linea">
+          <span>Monto exacto</span>
+          <b class="num" id="monto-sinpe"><?= colones($totales['total']) ?></b>
+        </div>
+      </div>
+
+      <label class="campo">Numero de comprobante del SINPE
+        <input type="text" name="comprobante" required inputmode="numeric" maxlength="30"
+               autocomplete="off" spellcheck="false"
+               title="El numero de documento que devuelve la transferencia"
+               value="<?= esc($datos['comprobante']) ?>" placeholder="Ej. 4471028355">
+        <small class="ayuda">
+          Es el numero de documento que te queda al hacer el SINPE.
+          Sin ese dato no se genera el pedido.
+        </small>
       </label>
-      <p class="nota">El pago se registra como recibido cuando el pedido se entrega.</p>
+
+      <p class="nota">
+        Tu pedido queda registrado al instante. El personal verifica el
+        comprobante contra el banco antes de prepararlo.
+      </p>
     </div>
 
     <div class="tarjeta seccion">
@@ -336,6 +377,7 @@ pagina_inicio('Confirmar pedido', 'confirmar');
   var direccion = document.getElementById('campo-direccion');
   var lineaEnvio = document.getElementById('linea-envio');
   var totalTexto = document.getElementById('total-pedido');
+  var montoSinpe = document.getElementById('monto-sinpe');
 
   function colones(monto) {
     return '₡' + Math.round(monto).toLocaleString('es-CR').replace(/,/g, '.');
@@ -346,7 +388,12 @@ pagina_inicio('Confirmar pedido', 'confirmar');
     caja.hidden = !esDelivery;
     lineaEnvio.hidden = !esDelivery;
     direccion.required = esDelivery;
-    totalTexto.textContent = colones(subtotal + (esDelivery ? envio : 0));
+
+    /* El monto a transferir tiene que seguir al total: si el cliente cambia a
+       delivery despues de leerlo, transferiria de menos. */
+    var total = colones(subtotal + (esDelivery ? envio : 0));
+    totalTexto.textContent = total;
+    if (montoSinpe) { montoSinpe.textContent = total; }
   }
 
   document.querySelectorAll('input[name="tipo"]').forEach(function (opcion) {

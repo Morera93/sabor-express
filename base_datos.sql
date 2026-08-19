@@ -102,7 +102,8 @@ CREATE TABLE IF NOT EXISTS pedidos (
   costo_envio       DECIMAL(10,2) NOT NULL DEFAULT 0,
   total             DECIMAL(10,2) NOT NULL,
   metodo_pago       ENUM('efectivo','tarjeta','sinpe') NOT NULL,
-  pagado            TINYINT(1)    NOT NULL DEFAULT 0,     -- se edita en la ficha del pedido
+  referencia_pago   VARCHAR(30),                          -- numero de comprobante del SINPE
+  pagado            TINYINT(1)    NOT NULL DEFAULT 0,     -- lo confirma el personal contra el banco
   notas             VARCHAR(255),
   fecha_pedido      DATETIME      NOT NULL,
   CONSTRAINT fk_pedidos_restaurante
@@ -196,17 +197,29 @@ SELECT * FROM (
                     'Hamburguesa Clasica' AS nombre,
                     'Carne 150g, queso, lechuga y tomate' AS descripcion,
                     4500 AS precio,
-                    'recursos/imagenes/hamburguesa-clasica.jpg' AS ruta_imagen
-  UNION ALL SELECT  2, 1, 1, 'Hamburguesa Doble', 'Doble carne, doble queso, salsa de la casa', 6200, 'recursos/imagenes/hamburguesa-doble.jpg'
-  UNION ALL SELECT  3, 1, 1, 'Papas Fritas',      'Porcion grande con sal de ajo',              1800, 'recursos/imagenes/papas-fritas.jpg'
-  UNION ALL SELECT  4, 1, 2, 'Pizza Pepperoni',   'Mediana, 8 porciones, extra pepperoni',      7800, 'recursos/imagenes/pizza-pepperoni.jpg'
-  UNION ALL SELECT  5, 1, 2, 'Pizza Hawaiana',    'Mediana, jamon y pina',                      7500, 'recursos/imagenes/pizza-hawaiana.jpg'
-  UNION ALL SELECT  6, 1, 3, 'Coca Cola 600 ml',  'Bien fria',                                  1200, 'recursos/imagenes/coca-cola.jpg'
-  UNION ALL SELECT  7, 1, 3, 'Fresco Natural',    'Cas, mora o maracuya',                       1500, 'recursos/imagenes/fresco-natural.jpg'
-  UNION ALL SELECT  8, 1, 3, 'Cafe Chorreado',    'Cafe del Valle Central',                     1300, 'recursos/imagenes/cafe-chorreado.jpg'
-  UNION ALL SELECT  9, 1, 4, 'Helado de Vainilla','Copa con sirope de chocolate',               1600, 'recursos/imagenes/helado-vainilla.jpg'
-  UNION ALL SELECT 10, 1, 4, 'Tres Leches',       'Porcion de la abuela',                       2200, 'recursos/imagenes/tres-leches.jpg'
-  UNION ALL SELECT 11, 1, 5, 'Combo Burger',      'Hamburguesa clasica + papas + refresco',     6900, 'recursos/imagenes/combo-burger.jpg'
-  UNION ALL SELECT 12, 1, 5, 'Combo Pizza',       'Pizza mediana + 2 refrescos',                9500, 'recursos/imagenes/combo-pizza.jpg'
+                    'recursos/imagenes/hamburguesa-clasica-11185a36.png' AS ruta_imagen
+  UNION ALL SELECT  2, 1, 1, 'Hamburguesa Doble', 'Doble carne, doble queso, salsa de la casa', 6200, 'recursos/imagenes/hamburguesa-doble-263c7bda.webp'
+  UNION ALL SELECT  3, 1, 1, 'Papas Fritas',      'Porcion grande con sal de ajo',              1800, 'recursos/imagenes/papas-fritas-beaa07c6.jpg'
+  UNION ALL SELECT  4, 1, 2, 'Pizza Pepperoni',   'Mediana, 8 porciones, extra pepperoni',      7800, 'recursos/imagenes/pizza-pepperoni-f44ac8c6.webp'
+  UNION ALL SELECT  5, 1, 2, 'Pizza Hawaiana',    'Mediana, jamon y pina',                      7500, 'recursos/imagenes/pizza-hawaiana-b1381da6.webp'
+  UNION ALL SELECT  6, 1, 3, 'Coca Cola 600 ml',  'Bien fria',                                  1200, 'recursos/imagenes/coca-cola-600-ml-fb3a52b7.webp'
+  UNION ALL SELECT  7, 1, 3, 'Fresco Natural',    'Cas, mora o maracuya',                       1500, 'recursos/imagenes/fresco-natural-cc47489f.png'
+  UNION ALL SELECT  8, 1, 3, 'Cafe Chorreado',    'Cafe del Valle Central',                     1300, 'recursos/imagenes/cafe-08ab548e.jpg'
+  UNION ALL SELECT  9, 1, 4, 'Helado de Vainilla','Copa con sirope de chocolate',               1600, 'recursos/imagenes/helado-de-vainilla-d96f85d1.png'
+  UNION ALL SELECT 10, 1, 4, 'Tres Leches',       'Porcion de la abuela',                       2200, 'recursos/imagenes/tres-leches-03ffb4d7.png'
+  UNION ALL SELECT 11, 1, 5, 'Combo Burger',      'Hamburguesa clasica + papas + refresco',     6900, 'recursos/imagenes/combo-burger-2d68376c.jpg'
+  UNION ALL SELECT 12, 1, 5, 'Combo Pizza',       'Pizza mediana + 2 refrescos',                9500, 'recursos/imagenes/combo-pizza-06c36f32.png'
 ) AS semilla
 WHERE NOT EXISTS (SELECT 1 FROM productos);
+
+-- ================= ACTUALIZACIONES =================
+-- Cambios de estructura posteriores a la primera version. Van con
+-- "IF NOT EXISTS" para que este archivo se pueda reimportar siempre: en una
+-- base nueva no hacen nada (la columna ya viene en el CREATE TABLE de arriba)
+-- y en una que ya existia la agregan sin tocar ninguna fila.
+
+-- Numero de comprobante del SINPE que escribe el cliente al confirmar.
+-- Es lo que el personal compara contra el banco antes de dar por cobrado el
+-- pedido. Mientras no haya pasarela de pagos, esa verificacion es manual.
+ALTER TABLE pedidos
+  ADD COLUMN IF NOT EXISTS referencia_pago VARCHAR(30) NULL AFTER metodo_pago;

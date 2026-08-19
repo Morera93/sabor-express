@@ -8,7 +8,19 @@
    administracion contaria mal los "pedidos de hoy". */
 date_default_timezone_set('America/Costa_Rica');
 
+/* En XAMPP conviene ver el detalle del error cuando la base no responde.
+   En un servidor de verdad se pone en false: ahi el detalle solo le sirve
+   a quien quiera averiguar como esta armada la base. */
+define('MODO_DESARROLLO', true);
+
+/* La cookie de sesion no la necesita ningun script del navegador (httponly)
+   y no tiene por que viajar en peticiones que vengan de otro sitio (samesite).
+   Hay que configurarla ANTES de session_start(). */
 if (session_status() === PHP_SESSION_NONE) {
+    session_set_cookie_params([
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
@@ -23,6 +35,36 @@ define('MAX_POR_PRODUCTO', 20);   // Tope de unidades por producto en el carrito
 /* Opciones validas: una sola fuente de verdad para todo el sitio */
 const TIPOS_PEDIDO = ['llevar', 'delivery'];
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'sinpe'];
+
+/* Lo que puede elegir el CLIENTE en la tienda: solo SINPE.
+   - Efectivo no aplica: nadie esta cobrando del otro lado de la pantalla.
+   - Tarjeta necesita una pasarela de pagos, que todavia no existe. Se deja en
+     METODOS_PAGO y en el ENUM de la base (hay pedidos viejos que la usan) pero
+     no se ofrece: en el formulario aparece desactivada, como proximamente.
+   El personal si puede usar los tres, porque cobra en el local. */
+const METODOS_PAGO_CLIENTE = ['sinpe'];
+
+/* Numero de SINPE Movil del restaurante, al que transfiere el cliente.
+   Ficticio, igual que el resto de los datos de contacto del proyecto. */
+const SINPE_NUMERO = '8712-4455';
+
+/* Comprobante del SINPE: el numero de documento que devuelve la transferencia.
+   Se aceptan espacios y guiones al escribirlo y se guarda solo con digitos.
+   Devuelve el numero normalizado, o null si no es valido.
+
+   Ojo con lo que este dato significa: es lo que el cliente DICE que pago. El
+   sistema no puede comprobarlo, porque solo el banco sabe si la plata entro.
+   Por eso el pedido nace sin cobrar y alguien del personal lo verifica. */
+function normalizar_comprobante(string $comprobante): ?string
+{
+    $digitos = preg_replace('/\D+/', '', $comprobante);
+
+    if (strlen($digitos) < 6 || strlen($digitos) > 25) {
+        return null;
+    }
+
+    return $digitos;
+}
 
 /* ---------- Conexion a la base de datos ---------- */
 function bd(): PDO
@@ -48,8 +90,10 @@ function bd(): PDO
                     <h2 style="margin:0 0 10px">No hay conexion a la base de datos</h2>
                     <p>Revisa que <b>MySQL</b> este corriendo en el panel de XAMPP y que
                        hayas importado <b>base_datos.sql</b> desde phpMyAdmin.</p>
-                    <p style="color:#666;font-size:13px">Detalle: '
-                       . htmlspecialchars($ex->getMessage(), ENT_QUOTES, 'UTF-8') . '</p>
+                    ' . (MODO_DESARROLLO
+                        ? '<p style="color:#666;font-size:13px">Detalle: '
+                          . htmlspecialchars($ex->getMessage(), ENT_QUOTES, 'UTF-8') . '</p>'
+                        : '') . '
                   </div>');
         }
     }
@@ -81,6 +125,21 @@ function deshacer(PDO $bd): void
 function esc($texto): string
 {
     return htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
+}
+
+/* Escapar texto que va DENTRO de JavaScript, por ejemplo en un confirm().
+   esc() no sirve ahi: convierte la comilla en &#039;, pero el navegador
+   decodifica esa entidad ANTES de que JavaScript lea el codigo, asi que un
+   producto llamado "Pollo a lo O'Brien" rompia el confirm() y el formulario
+   terminaba enviandose sin preguntar nada.
+   json_encode devuelve el texto ya entrecomillado y con todo escapado. */
+function esc_js($texto): string
+{
+    return htmlspecialchars(
+        json_encode((string) $texto, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT),
+        ENT_QUOTES,
+        'UTF-8'
+    );
 }
 
 /* Formato de colones: 4500 -> 4.500 */
@@ -325,12 +384,60 @@ function usuario_actual(): ?array
     return $_SESSION['usuario'] ?? null;
 }
 
-function requiere_admin(): void
+/* ---------- Permisos por rol ----------
+   En vez de preguntar en cada pantalla "sos admin?", se pregunta por la accion
+   concreta. Asi el dia que haga falta otro rol se cambia esta tabla y nada mas,
+   y no hay que ir a buscar comprobaciones repartidas por todo el proyecto.
+
+   La idea de fondo: el cajero opera el dia a dia (toma pedidos, los edita y
+   cobra) pero no borra nada ni toca el catalogo. */
+const PERMISOS = [
+    'admin' => [
+        'panel',
+        'pedidos.ver', 'pedidos.editar', 'pedidos.cobrar', 'pedidos.eliminar',
+        'productos.ver', 'productos.editar', 'productos.eliminar',
+        'reportes.ver',
+        'logs.ver', 'logs.depurar',
+    ],
+    'cajero' => [
+        'panel',
+        'pedidos.ver', 'pedidos.editar', 'pedidos.cobrar',
+        'productos.ver',
+        'reportes.ver',
+        'logs.ver',
+    ],
+];
+
+/* Para preguntar antes de dibujar un boton */
+function puede(string $permiso): bool
 {
     $usuario = usuario_actual();
-    if (!$usuario || $usuario['rol'] !== 'admin') {
-        header('Location: ingresar.php?requerido=1');
-        exit;
+    if (!$usuario) {
+        return false;
+    }
+    return in_array($permiso, PERMISOS[$usuario['rol']] ?? [], true);
+}
+
+/* Para cerrarle la puerta a quien no deberia estar.
+   Esconder el boton no alcanza: el POST se puede mandar igual desde fuera,
+   asi que cada accion que cambia datos vuelve a comprobar el permiso. */
+function requiere_permiso(string $permiso): void
+{
+    $usuario = usuario_actual();
+
+    /* Nadie con sesion: al formulario de ingreso */
+    if (!$usuario) {
+        redirigir('ingresar.php?requerido=1');
+    }
+
+    /* Hay sesion, pero el rol no alcanza.
+       Antes tambien se lo mandaba a ingresar.php y eso lo dejaba dando vueltas:
+       esa pantalla ve que YA hay sesion iniciada y lo devuelve al panel, el
+       panel lo vuelve a rechazar, y el navegador termina cortando con
+       ERR_TOO_MANY_REDIRECTS sin dejarlo ni cerrar sesion. Se lo manda a una
+       pagina que si puede ver. */
+    if (!puede($permiso)) {
+        redirigir(puede('panel') ? 'administrador.php?permiso=1' : 'menu.php?permiso=1');
     }
 }
 
@@ -395,7 +502,56 @@ function etiqueta_accion(string $accion): string
     return $mapa[$accion] ?? $accion;
 }
 
-/* ---------- Imagenes de productos ---------- */
+/* ---------- Pedidos: piezas compartidas ----------
+   La tienda (confirmar.php) y el panel (admin_pedido.php) crean pedidos de la
+   misma forma. Estas dos funciones estaban copiadas en los dos archivos; aqui
+   viven una sola vez para que no se desfasen. */
+
+/* Busca al cliente por telefono y actualiza sus datos, o lo crea si es nuevo.
+   El telefono ya debe venir normalizado (clientes tiene UNIQUE por telefono).
+   Devuelve el cliente_id. */
+function cliente_por_telefono(PDO $bd, string $nombre, string $telefono, string $correo): int
+{
+    $consulta = $bd->prepare(
+        'SELECT cliente_id FROM clientes WHERE restaurante_id = ? AND telefono = ?'
+    );
+    $consulta->execute([ID_RESTAURANTE, $telefono]);
+    $cliente = $consulta->fetch();
+
+    if ($cliente) {
+        $bd->prepare('UPDATE clientes SET nombre = ?, correo = ? WHERE cliente_id = ?')
+           ->execute([$nombre, $correo, (int) $cliente['cliente_id']]);
+        return (int) $cliente['cliente_id'];
+    }
+
+    $bd->prepare('INSERT INTO clientes (restaurante_id, nombre, telefono, correo) VALUES (?,?,?,?)')
+       ->execute([ID_RESTAURANTE, $nombre, $telefono, $correo]);
+
+    return (int) $bd->lastInsertId();
+}
+
+/* Codigo corto y libre, tipo SE-1548.
+   Antes esto era un do/while sin salida: con el formato SE- + 4 digitos solo
+   existen 9000 codigos, asi que al llegar a ese numero el bucle no terminaba
+   nunca y la pagina se quedaba colgada. Ahora se intenta un numero acotado de
+   veces y, si no aparece ninguno libre, se avisa con una excepcion que el
+   catch de quien llama convierte en un mensaje normal. */
+function codigo_pedido_libre(PDO $bd): string
+{
+    $verificar = $bd->prepare('SELECT 1 FROM pedidos WHERE codigo = ?');
+
+    for ($intento = 0; $intento < 60; $intento++) {
+        $codigo = 'SE-' . random_int(1000, 9999);
+        $verificar->execute([$codigo]);
+        if (!$verificar->fetch()) {
+            return $codigo;
+        }
+    }
+
+    throw new RuntimeException('No hay codigos de pedido libres.');
+}
+
+/* ---------- Subida de imagenes de productos ---------- */
 
 const CARPETA_IMAGENES  = 'recursos/imagenes/';
 const IMAGEN_MAX_BYTES  = 3145728;   // 3 MB

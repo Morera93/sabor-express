@@ -3,9 +3,11 @@
 
 require 'configuracion.php';
 
-/* Si ya hay sesion iniciada no tiene sentido volver a mostrar el formulario */
-if (usuario_actual()) {
-    redirigir('administrador.php');
+/* Si ya hay sesion iniciada no tiene sentido volver a mostrar el formulario.
+   Se respeta el rol: mandar aqui a un cajero al panel de administracion lo
+   dejaba rebotando entre esta pantalla y administrador.php. */
+if ($sesion = usuario_actual()) {
+    redirigir($sesion['rol'] === 'admin' ? 'administrador.php' : 'menu.php');
 }
 
 $error  = '';
@@ -36,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'nombre'     => $usuario['nombre'],
                 'rol'        => $usuario['rol'],
             ];
-            redirigir($usuario['rol'] === 'admin' ? 'administrador.php' : 'index.php');
+            redirigir($usuario['rol'] === 'admin' ? 'administrador.php' : 'menu.php');
         }
 
         /* Mismo mensaje para correo inexistente y contrasena mala:
@@ -51,15 +53,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Iniciar sesion · Sabor Express</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23ECECEA' stroke='%238C8C86' stroke-width='2'/><text x='16' y='22' font-family='sans-serif' font-size='14' font-weight='bold' fill='%23C2571B' text-anchor='middle'>SE</text></svg>">
-<link rel="stylesheet" href="recursos/estilos.css">
+<link rel="icon" type="image/svg+xml" href="recursos/logo.svg">
+<link rel="stylesheet" href="recursos/estilos.css?v=3">
 </head>
 <body class="ingreso-fondo">
 
   <div class="ingreso-tarjeta">
 
     <div class="ingreso-marca">
-      <div class="marca-logo grande">SE</div>
+      <img class="marca-logo grande" src="recursos/logo.svg" alt="" width="56" height="56">
       <h1>Sabor Express</h1>
       <p>Sistema de pedidos</p>
     </div>
@@ -95,7 +97,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       admin@saborexpress.cr &nbsp;·&nbsp; admin123
     </div>
 
-    <a class="enlace-centro" href="index.php">Volver al menu</a>
+    <div class="ingreso-salidas">
+      <a href="index.html">Volver a la pagina principal</a>
+      <span>&middot;</span>
+      <a href="menu.php">Ir al menu</a>
+    </div>
   </div>
 
 </body>

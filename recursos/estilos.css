@@ -57,19 +57,15 @@ body {
   height: 100vh;
 }
 
-.marca { display: flex; gap: 10px; align-items: center; padding: 0 4px 14px; }
-.marca-logo {
-  width: 40px; height: 40px;
-  flex-shrink: 0;
-  border: 1.5px solid var(--linea-fuerte);
-  border-radius: var(--radio);
-  background: var(--relleno);
-  display: grid; place-items: center;
-  font-size: 11px; font-weight: 700;
-  letter-spacing: .04em;
-  color: var(--texto-suave);
+/* La marca es un enlace a la portada: desde cualquier pantalla se vuelve
+   a la pagina principal tocando el logo. */
+.marca {
+  display: flex; gap: 10px; align-items: center; padding: 0 4px 14px;
+  text-decoration: none; color: var(--texto);
 }
-.marca-logo.grande { width: 56px; height: 56px; font-size: 13px; margin: 0 auto 12px; }
+.marca:hover .marca-nombre { color: var(--acento); }
+.marca-logo { width: 40px; height: 40px; flex-shrink: 0; border-radius: 9px; display: block; }
+.marca-logo.grande { width: 56px; height: 56px; border-radius: 12px; margin: 0 auto 12px; }
 .marca-nombre { font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
 .marca-lema   { font-size: 11px; color: var(--texto-suave); }
 
@@ -77,6 +73,13 @@ body {
   font-size: 9.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
   color: var(--texto-suave); padding: 6px 11px 4px; opacity: .8;
   text-align: center;
+}
+
+/* Rol de quien tiene la sesion abierta, al pie de las secciones del panel */
+.menu-rol {
+  text-align: center; font-size: 9.5px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--texto-suave); padding: 4px 0 2px; opacity: .75;
 }
 
 .menu     { display: flex; flex-direction: column; gap: 6px; flex: 1; }
@@ -337,6 +340,31 @@ body {
 .opcion input { accent-color: var(--acento); width: 15px; height: 15px; flex-shrink: 0; }
 .opcion small { color: var(--texto-suave); font-weight: 600; }
 
+/* Opcion prevista pero todavia no disponible (tarjeta, a la espera de la
+   pasarela de pagos). Se muestra para que se entienda que esta contemplada,
+   pero no se puede elegir. */
+.opcion.desactivada {
+  cursor: not-allowed; opacity: .55;
+  background: var(--relleno); border-style: dashed;
+}
+.opcion.desactivada:hover { border-color: var(--linea); }
+.opcion.desactivada small { display: block; font-weight: 500; font-size: 11.5px; }
+
+/* Datos de la transferencia SINPE: el numero al que se paga y el monto */
+.caja-sinpe {
+  border: 1px solid var(--acento);
+  border-radius: var(--radio);
+  background: var(--acento-suave);
+  padding: 12px 14px;
+  margin: 12px 0 4px;
+}
+.sinpe-linea {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  font-size: 13px; padding: 3px 0;
+}
+.sinpe-linea span { color: var(--texto-suave); font-weight: 600; }
+.sinpe-linea b { font-size: 16px; letter-spacing: -.01em; }
+
 .campo { display: block; font-weight: 600; font-size: 12.5px; margin-top: 11px; }
 .campo:first-child { margin-top: 0; }
 .campo small { color: var(--texto-suave); font-weight: 500; }
@@ -407,18 +435,34 @@ body {
 .pedido-mini-cuerpo .subtitulo { margin-top: 16px; }
 
 /* ---------- Ingreso (login) ---------- */
+/* Fondo del acceso al panel: el dibujo en blanco y negro de platillos, que
+   tiene el centro libre justo donde cae la tarjeta. El velo blanco lo deja
+   traslucido pero bien visible, y la sombra despega la tarjeta del dibujo. */
 .ingreso-fondo {
   min-height: 100vh;
   display: grid; place-items: center;
   padding: 24px;
-  background: #FFFFFF;
+  background:
+    linear-gradient(rgba(255, 255, 255, .55), rgba(255, 255, 255, .55)),
+    url("fondos/fondo-dibujado.jpg") center center / cover no-repeat fixed;
+  background-color: var(--fondo);
 }
+
+/* Salidas al pie del formulario: volver a la portada o ir al menu */
+.ingreso-salidas {
+  display: flex; justify-content: center; align-items: center; gap: 8px;
+  margin-top: 14px; font-size: 13px;
+}
+.ingreso-salidas a { color: var(--texto-suave); font-weight: 600; text-decoration: none; }
+.ingreso-salidas a:hover { color: var(--acento); text-decoration: underline; text-underline-offset: 2px; }
+.ingreso-salidas span { color: var(--linea); }
 .ingreso-tarjeta {
   width: 100%; max-width: 396px;
   background: var(--papel);
   border: 1px solid var(--linea);
   border-radius: var(--radio-g);
   padding: 28px 26px;
+  box-shadow: 0 10px 34px rgba(46, 46, 43, .14);
 }
 .ingreso-marca { text-align: center; margin-bottom: 20px; }
 .ingreso-marca h1 { font-size: 19px; font-weight: 700; }
@@ -575,3 +619,62 @@ body {
   .contenido { padding: 0; }
   .tarjeta { break-inside: avoid; }
 }
+
+/* =====================================================
+   PANTALLAS DEL CLIENTE - misma linea visual que la portada
+
+   Alcance: menu, carrito, mis pedidos y confirmacion. Se activan con la clase
+   "cliente" que pone comunes/plantilla.php en el <body>.
+
+   El panel de administracion queda liso a proposito: sus tablas son densas y
+   cualquier dibujo detras estorba la lectura.
+   ===================================================== */
+
+body.cliente {
+  /* Mucho mas traslucido que el del acceso al panel: aqui el dibujo es apenas
+     una textura de fondo, no tiene que competir con el contenido. */
+  background-color: var(--fondo);
+  background-image:
+    linear-gradient(rgba(245, 245, 244, .90), rgba(245, 245, 244, .90)),
+    url("fondos/fondo-dibujado.jpg");
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* Las superficies dejan pasar algo de la textura, igual que la barra
+   superior de la portada. */
+body.cliente .barra-lateral {
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: blur(9px);
+}
+
+/* La barra superior pasa a ser una tarjeta, como la cabecera de la portada,
+   en vez de una simple linea inferior. */
+body.cliente .barra-superior {
+  background: rgba(255, 255, 255, .74);
+  backdrop-filter: blur(9px);
+  border: 1px solid var(--linea-suave);
+  border-radius: var(--radio-g);
+  padding: 10px 14px;
+  margin-bottom: 18px;
+}
+
+body.cliente .tarjeta,
+body.cliente .tarjeta-producto { background: rgba(255, 255, 255, .93); }
+
+body.cliente .menu-item,
+body.cliente .filtro { background: rgba(255, 255, 255, .78); }
+
+body.cliente .menu-item.activo,
+body.cliente .filtro.activo { background: var(--acento-suave); }
+
+/* Enlace a la portada, arriba del menu. Va con borde punteado para que se lea
+   como "salir de la aplicacion" y no como una seccion mas. */
+.menu-portada {
+  border-style: dashed;
+  color: var(--texto-suave);
+  margin-bottom: 4px;
+}
+.menu-portada:hover { color: var(--acento); border-color: var(--acento); }

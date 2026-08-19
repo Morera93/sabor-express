@@ -34,9 +34,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 /* Volver al menu conservando el filtro de categoria */
                 $categoria = (int) ($_POST['categoria'] ?? 0);
-                redirigir('index.php?agregado=1' . ($categoria > 0 ? '&categoria=' . $categoria : ''));
+                redirigir('menu.php?agregado=1' . ($categoria > 0 ? '&categoria=' . $categoria : ''));
             }
-            redirigir('index.php?nodisponible=1');
+            redirigir('menu.php?nodisponible=1');
 
         case 'actualizar':
             $cantidad = (int) ($_POST['cantidad'] ?? 1);
@@ -94,7 +94,7 @@ pagina_inicio('Mi carrito', 'carrito');
 
   <div class="vacio">
     Tu carrito esta vacio.<br>
-    <a class="boton boton-principal" style="margin-top:14px" href="index.php">Ir al menu</a>
+    <a class="boton boton-principal" style="margin-top:14px" href="menu.php">Ir al menu</a>
   </div>
 
 <?php else: ?>
@@ -172,7 +172,7 @@ pagina_inicio('Mi carrito', 'carrito');
     </p>
 
     <a class="boton boton-principal boton-bloque" href="confirmar.php">Continuar con el pedido</a>
-    <a class="enlace-centro" href="index.php">Seguir comprando</a>
+    <a class="enlace-centro" href="menu.php">Seguir comprando</a>
   </aside>
 
 </div>

@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sabor Express · Pedidos de comida en San Jose</title>
+<meta name="description" content="Pedi en linea del menu de Sabor Express: hamburguesas, pizzas, combos, bebidas y postres. Para llevar o con envio a domicilio.">
+
+<!-- El propio logo hace de icono: una sola fuente de verdad, sin depender de internet -->
+<link rel="icon" type="image/svg+xml" href="recursos/logo.svg">
+
+<style>
+/* =====================================================
+   PORTADA - Sabor Express
+   Es la pagina de entrada del sitio (la que abre solo al entrar a
+   http://localhost/sabor-express). Va en HTML puro, sin PHP: no consulta la
+   base, asi que se ve aunque MySQL este apagado.
+
+   Usa la misma paleta que recursos/estilos.css (grises + un solo acento),
+   pero con los estilos aqui adentro para no cargar una hoja que el resto del
+   sitio no necesita.
+   ===================================================== */
+
+:root {
+  --papel:        #FFFFFF;
+  --fondo:        #F5F5F4;
+  --relleno:      #ECECEA;
+  --linea-suave:  #E0E0DC;
+  --linea:        #C6C6C1;
+  --texto:        #2E2E2B;
+  --texto-suave:  #74746E;
+  --acento:       #C2571B;
+  --acento-suave: #FAF0E9;
+  --radio:   4px;
+  --radio-g: 6px;
+  --tipo: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--tipo);
+  background: var(--papel);
+  color: var(--texto);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+img { max-width: 100%; display: block; }
+
+.contenedor { width: 100%; max-width: 1060px; margin: 0 auto; padding: 0 22px; }
+
+/* ---------- Barra superior ---------- */
+.cabecera {
+  position: sticky; top: 0; z-index: 10;
+  background: rgba(255,255,255,.94);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--linea-suave);
+}
+.cabecera-fila {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; height: 62px;
+}
+.marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--texto); }
+.marca-logo { width: 36px; height: 36px; flex-shrink: 0; border-radius: 8px; }
+.marca-nombre { font-weight: 700; font-size: 15px; line-height: 1.15; }
+.marca-lema   { font-size: 11.5px; color: var(--texto-suave); }
+
+.nav { display: flex; align-items: center; gap: 6px; }
+.nav a {
+  padding: 7px 12px; border-radius: var(--radio);
+  text-decoration: none; color: var(--texto-suave);
+  font-size: 14px; font-weight: 600;
+}
+.nav a:hover { background: var(--relleno); color: var(--texto); }
+
+/* ---------- Botones ---------- */
+.boton {
+  display: inline-block; padding: 11px 20px;
+  border-radius: var(--radio); border: 1px solid var(--linea);
+  background: var(--papel); color: var(--texto);
+  font-size: 14.5px; font-weight: 600; text-decoration: none;
+  cursor: pointer; transition: background .15s, border-color .15s;
+}
+.boton:hover { background: var(--relleno); }
+.boton-principal {
+  background: var(--acento); border-color: var(--acento); color: #FFFFFF;
+}
+.boton-principal:hover { background: #A8490F; border-color: #A8490F; }
+.boton-claro {
+  background: rgba(255,255,255,.92); border-color: rgba(255,255,255,.92); color: var(--texto);
+}
+.boton-claro:hover { background: #FFFFFF; }
+
+/* ---------- Hero ---------- */
+/* La foto tiene la madera libre a la IZQUIERDA y la comida a la derecha, asi
+   que el texto va a la izquierda y la imagen se ancla a la derecha. El velo
+   oscuro solo cubre el lado del texto, para no tapar los platillos. */
+.hero {
+  position: relative;
+  min-height: 74vh;
+  display: flex; align-items: center;
+  background: #1d1a17 url("recursos/fondos/fondo-comida-izquierda.jpg") right center / cover no-repeat;
+}
+.hero::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(20,17,14,.86) 0%, rgba(20,17,14,.72) 42%, rgba(20,17,14,.15) 74%, rgba(20,17,14,0) 100%);
+}
+.hero-texto { position: relative; max-width: 560px; padding: 68px 0; color: #FFFFFF; }
+.hero-etiqueta {
+  display: inline-block; margin-bottom: 16px;
+  padding: 5px 11px; border-radius: 999px;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28);
+  font-size: 12px; font-weight: 600; letter-spacing: .3px;
+}
+.hero h1 {
+  font-size: clamp(30px, 5.2vw, 47px);
+  line-height: 1.1; font-weight: 700; letter-spacing: -.5px;
+  margin-bottom: 16px;
+}
+.hero h1 span { color: #F0A16A; }
+.hero p {
+  font-size: clamp(15px, 2vw, 17.5px);
+  color: rgba(255,255,255,.86);
+  margin-bottom: 28px; max-width: 480px;
+}
+.hero-acciones { display: flex; flex-wrap: wrap; gap: 11px; }
+
+/* ---------- Franja de datos ---------- */
+.franja {
+  background: var(--fondo);
+  border-bottom: 1px solid var(--linea-suave);
+  padding: 22px 0;
+}
+.franja-lista {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
+  text-align: center;
+}
+.franja-lista b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+.franja-lista span { font-size: 13px; color: var(--texto-suave); }
+
+/* ---------- Secciones ---------- */
+.seccion { padding: 66px 0; }
+.seccion-titulo { text-align: center; margin-bottom: 40px; }
+.seccion-titulo h2 {
+  font-size: clamp(23px, 3.6vw, 30px); font-weight: 700;
+  letter-spacing: -.3px; margin-bottom: 8px;
+}
+.seccion-titulo p { color: var(--texto-suave); max-width: 520px; margin: 0 auto; }
+
+/* Pasos */
+.pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.paso {
+  background: var(--papel); border: 1px solid var(--linea-suave);
+  border-radius: var(--radio-g); padding: 26px 22px;
+}
+.paso-numero {
+  width: 30px; height: 30px; margin-bottom: 14px;
+  display: grid; place-items: center;
+  border-radius: 999px; background: var(--acento-suave);
+  color: var(--acento); font-weight: 700; font-size: 13.5px;
+}
+.paso h3 { font-size: 16px; margin-bottom: 6px; }
+.paso p  { font-size: 14px; color: var(--texto-suave); }
+
+/* Bloque con foto */
+.duo {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 42px; align-items: center;
+}
+.duo-foto {
+  border-radius: var(--radio-g); overflow: hidden;
+  border: 1px solid var(--linea-suave);
+}
+.duo-foto img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: 1 / 1; }
+.duo h2 { font-size: clamp(23px, 3.6vw, 30px); font-weight: 700; margin-bottom: 14px; letter-spacing: -.3px; }
+.duo p  { color: var(--texto-suave); margin-bottom: 14px; }
+.duo ul { list-style: none; margin-bottom: 26px; }
+.duo li { padding: 7px 0 7px 24px; position: relative; font-size: 14.5px; }
+.duo li::before {
+  content: ""; position: absolute; left: 3px; top: 15px;
+  width: 7px; height: 7px; border-radius: 999px; background: var(--acento);
+}
+
+/* Cierre con foto de fondo */
+/* Esta foto tiene la comida a la izquierda y la madera libre a la DERECHA,
+   asi que aqui el texto va del lado contrario al del hero. */
+.cierre {
+  position: relative;
+  background: #1d1a17 url("recursos/fondos/fondo-comida-derecha.jpg") left center / cover no-repeat;
+  padding: 82px 0;
+}
+.cierre::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(270deg, rgba(20,17,14,.88) 0%, rgba(20,17,14,.70) 40%, rgba(20,17,14,.12) 76%, rgba(20,17,14,0) 100%);
+}
+.cierre-texto {
+  position: relative; margin-left: auto; max-width: 470px;
+  text-align: right; color: #FFFFFF;
+}
+.cierre h2 { font-size: clamp(23px, 3.8vw, 32px); font-weight: 700; margin-bottom: 12px; letter-spacing: -.3px; }
+.cierre p  { color: rgba(255,255,255,.85); margin-bottom: 24px; }
+
+/* ---------- Contacto ---------- */
+.contacto-rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.contacto-item {
+  background: var(--papel); border: 1px solid var(--linea-suave);
+  border-radius: var(--radio-g); padding: 24px 22px;
+}
+.contacto-item h3 {
+  font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--texto-suave); margin-bottom: 14px;
+}
+.contacto-item dt {
+  font-size: 12px; color: var(--texto-suave);
+  margin-top: 12px;
+}
+.contacto-item dt:first-of-type { margin-top: 0; }
+.contacto-item dd { font-size: 14.5px; font-weight: 600; margin-top: 2px; }
+.contacto-item dd a { color: var(--texto); text-decoration: none; }
+.contacto-item dd a:hover { color: var(--acento); text-decoration: underline; text-underline-offset: 2px; }
+.contacto-nota { margin-top: 14px; font-size: 12.5px; color: var(--texto-suave); }
+.contacto-aviso {
+  margin-top: 20px; text-align: center;
+  font-size: 12.5px; color: var(--texto-suave);
+}
+
+/* ---------- Pie ---------- */
+.pie {
+  background: var(--papel); border-top: 1px solid var(--linea-suave);
+  padding: 32px 0; font-size: 13.5px; color: var(--texto-suave);
+}
+.pie-fila {
+  display: flex; flex-wrap: wrap; gap: 14px;
+  align-items: center; justify-content: space-between;
+}
+.pie a { color: var(--texto-suave); text-decoration: underline; text-underline-offset: 2px; }
+.pie a:hover { color: var(--acento); }
+
+/* ---------- Pantallas chicas ---------- */
+@media (max-width: 860px) {
+  .pasos, .franja-lista, .contacto-rejilla { grid-template-columns: 1fr; }
+  .duo { grid-template-columns: 1fr; gap: 26px; }
+  .duo-foto { order: -1; }
+  .marca-lema { display: none; }
+  .nav a { padding: 7px 9px; font-size: 13.5px; }
+
+  /* Sin espacio para el degradado lateral, el velo cubre toda la foto */
+  .hero { min-height: 0; }
+  .hero::before,
+  .cierre::before { background: rgba(20,17,14,.74); }
+  .hero-texto { padding: 56px 0; max-width: none; }
+  .cierre-texto { text-align: left; max-width: none; margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<header class="cabecera">
+  <div class="contenedor cabecera-fila">
+    <a class="marca" href="index.html">
+      <img class="marca-logo" src="recursos/logo.svg" alt="" width="36" height="36">
+      <div>
+        <div class="marca-nombre">Sabor Express</div>
+        <div class="marca-lema">Pedidos de comida</div>
+      </div>
+    </a>
+    <nav class="nav">
+      <a href="menu.php">Menu</a>
+      <a href="seguimiento.php">Mis pedidos</a>
+      <a href="#contacto">Contacto</a>
+      <a class="boton boton-principal" href="menu.php">Pedir ahora</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="contenedor">
+    <div class="hero-texto">
+      <span class="hero-etiqueta">Sucursal Centro · San Jose</span>
+      <h1>La comida que ya conoces, <span>a un clic</span> de tu mesa.</h1>
+      <p>
+        Hamburguesas, pizzas, combos, bebidas y postres. Elegis del menu,
+        confirmas tu pedido y te damos un codigo para seguirlo. Sin registrarte
+        y sin instalar nada.
+      </p>
+      <div class="hero-acciones">
+        <a class="boton boton-principal" href="menu.php">Ver el menu</a>
+        <a class="boton boton-claro" href="seguimiento.php">Seguir mi pedido</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="franja">
+  <div class="contenedor franja-lista">
+    <div>
+      <b>Para llevar o delivery</b>
+      <span>Vos elegis al confirmar el pedido</span>
+    </div>
+    <div>
+      <b>Precios con IVA incluido</b>
+      <span>Lo que ves en el menu es lo que pagas</span>
+    </div>
+    <div>
+      <b>Seguimiento por codigo</b>
+      <span>Cada pedido lleva su codigo, tipo SE-1548</span>
+    </div>
+  </div>
+</div>
+
+<section class="seccion">
+  <div class="contenedor">
+    <div class="seccion-titulo">
+      <h2>Pedir toma tres pasos</h2>
+      <p>No hay que crear cuenta ni dejar datos de tarjeta: el pago se hace al recibir.</p>
+    </div>
+
+    <div class="pasos">
+      <article class="paso">
+        <div class="paso-numero">1</div>
+        <h3>Arma tu pedido</h3>
+        <p>
+          Recorre el menu por categorias y agrega lo que quieras al carrito.
+          Podes cambiar las cantidades antes de seguir.
+        </p>
+      </article>
+      <article class="paso">
+        <div class="paso-numero">2</div>
+        <h3>Confirma los datos</h3>
+        <p>
+          Tu nombre, telefono y correo. Si elegis delivery pedimos la direccion
+          y el total se recalcula con el costo de envio.
+        </p>
+      </article>
+      <article class="paso">
+        <div class="paso-numero">3</div>
+        <h3>Segui tu codigo</h3>
+        <p>
+          Al confirmar te damos un codigo. Con el, desde este mismo navegador,
+          revisas tu pedido cuando quieras.
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="seccion" style="background:var(--fondo); border-top:1px solid var(--linea-suave); border-bottom:1px solid var(--linea-suave)">
+  <div class="contenedor duo">
+    <div>
+      <h2>Los combos rinden mas</h2>
+      <p>
+        Si vas a pedir para varios, los combos juntan el plato fuerte con la
+        guarnicion y la bebida a un precio mejor que por separado.
+      </p>
+      <ul>
+        <li>Combo Burger: hamburguesa clasica, papas y refresco</li>
+        <li>Combo Pizza: pizza mediana y dos refrescos</li>
+        <li>Tambien hay postres para cerrar: tres leches y helado</li>
+      </ul>
+      <!-- Va directo al filtro de Combos del menu (categoria_id = 5) -->
+      <a class="boton boton-principal" href="menu.php?categoria=5">Ver todos los combos</a>
+    </div>
+    <div class="duo-foto">
+      <img src="recursos/fondos/fondo-combo.jpg"
+           alt="Combo de hamburguesas con papas fritas, refresco y pollo apanado">
+    </div>
+  </div>
+</section>
+
+<section class="cierre">
+  <div class="contenedor">
+    <div class="cierre-texto">
+      <h2>Tu pedido, listo cuando llegues</h2>
+      <p>
+        Pedi con anticipacion y retiralo en la sucursal del Centro, o dejanos la
+        direccion y te lo llevamos.
+      </p>
+      <a class="boton boton-principal" href="menu.php">Empezar mi pedido</a>
+    </div>
+  </div>
+</section>
+
+<section class="seccion" id="contacto">
+  <div class="contenedor">
+    <div class="seccion-titulo">
+      <h2>Contacto</h2>
+      <p>Para pedidos por telefono, consultas sobre un pedido en curso o eventos.</p>
+    </div>
+
+    <div class="contacto-rejilla">
+
+      <article class="contacto-item">
+        <h3>Pedidos y consultas</h3>
+        <dl>
+          <dt>Telefono</dt>
+          <dd><a href="tel:+50626530000">2653-0000</a></dd>
+          <dt>WhatsApp</dt>
+          <dd><a href="https://wa.me/50687124455">8712-4455</a></dd>
+          <dt>Correo</dt>
+          <dd><a href="mailto:pedidos@saborexpress.cr">pedidos@saborexpress.cr</a></dd>
+        </dl>
+      </article>
+
+      <article class="contacto-item">
+        <h3>Donde estamos</h3>
+        <dl>
+          <dt>Sucursal Centro</dt>
+          <dd>Avenida Central, calle 3<br>San Jose, Costa Rica</dd>
+          <dt>Como llegar</dt>
+          <dd>100 metros norte del Parque Central, local esquinero de dos plantas.</dd>
+          <dt>Delivery</dt>
+          <dd>Hasta 5 km a la redonda de la sucursal.</dd>
+        </dl>
+      </article>
+
+      <article class="contacto-item">
+        <h3>Horario</h3>
+        <dl>
+          <dt>Lunes a jueves</dt>
+          <dd>11:00 a 22:00</dd>
+          <dt>Viernes y sabado</dt>
+          <dd>11:00 a 23:30</dd>
+          <dt>Domingo</dt>
+          <dd>12:00 a 21:00</dd>
+        </dl>
+        <p class="contacto-nota">La cocina cierra 30 minutos antes.</p>
+      </article>
+
+    </div>
+
+    <p class="contacto-aviso">
+      Los datos de contacto son ficticios: Sabor Express es un proyecto academico
+      y no corresponde a un restaurante real.
+    </p>
+  </div>
+</section>
+
+<footer class="pie">
+  <div class="contenedor pie-fila">
+    <div>
+      <b>Sabor Express</b> · Avenida Central, calle 3, San Jose, Costa Rica<br>
+      Tel. 2653-0000 · pedidos@saborexpress.cr<br>
+      Proyecto de Analisis y Diseno I
+    </div>
+    <div>
+      <a href="menu.php">Menu</a> ·
+      <a href="seguimiento.php">Mis pedidos</a> ·
+      <a href="#contacto">Contacto</a> ·
+      <a href="ingresar.php">Acceso del personal</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

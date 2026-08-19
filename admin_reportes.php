@@ -7,7 +7,7 @@ require 'configuracion.php';
 require 'comunes/plantilla.php';
 require 'comunes/reportes.php';
 require 'comunes/excel.php';
-requiere_admin();
+requiere_permiso('reportes.ver');
 
 /* Cuantas filas se muestran en pantalla. La descarga siempre trae todo:
    en la pantalla solo estorban y el reporte de detalle puede ser larguisimo. */

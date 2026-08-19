@@ -7,4 +7,4 @@ require 'configuracion.php';
 unset($_SESSION['usuario']);
 session_regenerate_id(true);
 
-redirigir('index.php');
+redirigir('menu.php');

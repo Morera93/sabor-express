@@ -3,7 +3,7 @@
 
 require 'configuracion.php';
 require 'comunes/plantilla.php';
-requiere_admin();
+requiere_permiso('panel');
 
 $hoy = date('Y-m-d');
 
@@ -73,8 +73,20 @@ pagina_inicio('Panel de administrador', 'administrador');
 
 <div class="titulo-fila">
   <h1 class="titulo">Resumen</h1>
-  <span class="saludo-admin">Sesion de <b><?= esc(usuario_actual()['nombre']) ?></b></span>
+  <span class="saludo-admin">
+    Sesion de <b><?= esc(usuario_actual()['nombre']) ?></b>
+    (<?= esc(usuario_actual()['rol']) ?>)
+  </span>
 </div>
+
+<?php /* Aca rebota quien intenta una accion para la que su rol no alcanza.
+         Sin este aviso aterrizaba en el resumen sin entender por que. */ ?>
+<?php if (isset($_GET['permiso'])): ?>
+  <div class="aviso error">
+    Tu cuenta no tiene permiso para esa accion. Si te hace falta, pediselo a un
+    administrador.
+  </div>
+<?php endif; ?>
 
 <div class="indicadores">
   <div class="tarjeta indicador">
@@ -141,7 +153,7 @@ pagina_inicio('Panel de administrador', 'administrador');
   <div class="tarjeta seccion">
     <div class="seccion-cabecera">
       <h3>Movimientos recientes</h3>
-      <a class="boton boton-linea" href="admin_reportes.php#movimientos">Ver bitacora</a>
+      <a class="boton boton-linea" href="admin_logs.php">Ver logs</a>
     </div>
 
     <?php if (!$movimientos): ?>

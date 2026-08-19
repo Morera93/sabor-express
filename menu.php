@@ -13,7 +13,7 @@ $consulta = bd()->prepare(
 $consulta->execute([ID_RESTAURANTE]);
 $categorias = $consulta->fetchAll();
 
-/* Filtro por categoria (index.php?categoria=ID). Se valida contra la lista
+/* Filtro por categoria (menu.php?categoria=ID). Se valida contra la lista
    real para no dejar activo un filtro que no existe. */
 $categoria_id  = isset($_GET['categoria']) ? (int) $_GET['categoria'] : 0;
 $ids_validos   = array_map('intval', array_column($categorias, 'categoria_id'));
@@ -48,13 +48,17 @@ pagina_inicio('Nuestro menu', 'inicio');
   </div>
 <?php elseif (isset($_GET['nodisponible'])): ?>
   <div class="aviso error">Ese producto ya no esta disponible.</div>
+<?php elseif (isset($_GET['permiso'])): ?>
+  <div class="aviso error">
+    Tu cuenta no tiene permiso para entrar al panel de administracion.
+  </div>
 <?php endif; ?>
 
 <div class="filtros">
-  <a class="filtro <?= $categoria_id === 0 ? 'activo' : '' ?>" href="index.php">Todos</a>
+  <a class="filtro <?= $categoria_id === 0 ? 'activo' : '' ?>" href="menu.php">Todos</a>
   <?php foreach ($categorias as $categoria): ?>
     <a class="filtro <?= $categoria_id === (int) $categoria['categoria_id'] ? 'activo' : '' ?>"
-       href="index.php?categoria=<?= (int) $categoria['categoria_id'] ?>">
+       href="menu.php?categoria=<?= (int) $categoria['categoria_id'] ?>">
       <?= esc($categoria['nombre']) ?>
     </a>
   <?php endforeach; ?>

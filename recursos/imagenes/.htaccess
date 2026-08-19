@@ -1,6 +1,21 @@
 # Las imagenes que sube el administrador se sirven como archivos estaticos.
 # Aqui NUNCA se debe ejecutar codigo, aunque alguien logre subir un .php.
-php_flag engine off
+
+# php_flag solo lo entiende mod_php, que es el que trae XAMPP. En un servidor
+# con PHP-FPM esa linea suelta devuelve Error 500 en TODA la carpeta y no se
+# ve ninguna foto, asi que va protegida por IfModule.
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+  php_flag engine off
+</IfModule>
+<IfModule mod_php5.c>
+  php_flag engine off
+</IfModule>
+
+# Esto en cambio funciona en cualquier servidor: aunque el archivo llegue a
+# existir, Apache no lo sirve ni lo pasa al interprete.
 <FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|cgi|pl|asp|aspx|shtml)$">
   Require all denied
 </FilesMatch>

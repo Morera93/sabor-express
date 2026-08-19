@@ -3,7 +3,7 @@
 
 require 'configuracion.php';
 require 'comunes/plantilla.php';
-requiere_admin();
+requiere_permiso('pedidos.ver');
 
 function cargar_pedido(int $id): ?array
 {
@@ -40,15 +40,19 @@ $errores = [];
 $id      = (int) ($_GET['id'] ?? 0);
 
 /* Valores del formulario */
+/* El pedido que registra el personal nace COBRADO: lo esta tomando alguien que
+   tiene al cliente enfrente o al telefono y le cobra en el momento. El cajero
+   solo desmarca la casilla en la excepcion, no en cada pedido. */
 $datos = [
-    'nombre'    => '',
-    'telefono'  => '',
-    'correo'    => '',
-    'tipo'      => 'llevar',
-    'pago'      => 'efectivo',
-    'direccion' => '',
-    'notas'     => '',
-    'pagado'    => 0,
+    'nombre'      => '',
+    'telefono'    => '',
+    'correo'      => '',
+    'tipo'        => 'llevar',
+    'pago'        => 'efectivo',
+    'comprobante' => '',
+    'direccion'   => '',
+    'notas'       => '',
+    'pagado'      => 1,
 ];
 
 /* ---------- Guardar ---------- */
@@ -58,6 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirigir('admin_pedidos.php?aviso=expirado');
     }
 
+    /* Esconder el boton de guardar no alcanza: el POST se puede mandar igual */
+    requiere_permiso('pedidos.editar');
+
     $id     = (int) ($_POST['id'] ?? 0);
     $pedido = $id > 0 ? cargar_pedido($id) : null;
 
@@ -65,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirigir('admin_pedidos.php?aviso=noexiste');
     }
 
-    foreach (['nombre', 'telefono', 'correo', 'tipo', 'pago', 'direccion', 'notas'] as $campo) {
+    foreach (['nombre', 'telefono', 'correo', 'tipo', 'pago', 'comprobante', 'direccion', 'notas'] as $campo) {
         $datos[$campo] = trim((string) ($_POST[$campo] ?? ''));
     }
     $datos['pagado'] = isset($_POST['pagado']) ? 1 : 0;
@@ -104,6 +111,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (mb_strlen($datos['notas']) > 255) {
         $errores[] = 'Las notas no pueden pasar de 255 caracteres.';
+    }
+
+    /* Aca el comprobante es opcional: el cajero cobra en efectivo o con
+       datafono y no siempre hay una transferencia detras. Pero si lo escribe,
+       tiene que ser un numero utilizable para cotejarlo con el banco. */
+    if ($datos['comprobante'] !== '') {
+        $comprobante = normalizar_comprobante($datos['comprobante']);
+        if ($comprobante === null) {
+            $errores[] = 'El comprobante debe tener entre 6 y 25 digitos.';
+        } else {
+            $datos['comprobante'] = $comprobante;
+        }
     }
 
     /* --- Lineas del pedido --- */
@@ -184,20 +203,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $bd->beginTransaction();
 
-            /* Cliente: se identifica por telefono */
-            $consulta = $bd->prepare('SELECT cliente_id FROM clientes WHERE restaurante_id = ? AND telefono = ?');
-            $consulta->execute([ID_RESTAURANTE, $datos['telefono']]);
-            $cliente = $consulta->fetch();
-
-            if ($cliente) {
-                $cliente_id = (int) $cliente['cliente_id'];
-                $bd->prepare('UPDATE clientes SET nombre = ?, correo = ? WHERE cliente_id = ?')
-                   ->execute([$datos['nombre'], $datos['correo'], $cliente_id]);
-            } else {
-                $bd->prepare('INSERT INTO clientes (restaurante_id, nombre, telefono, correo) VALUES (?,?,?,?)')
-                   ->execute([ID_RESTAURANTE, $datos['nombre'], $datos['telefono'], $datos['correo']]);
-                $cliente_id = (int) $bd->lastInsertId();
-            }
+            /* Cliente: se identifica por telefono. La funcion vive en
+               configuracion.php porque la tienda hace exactamente lo mismo. */
+            $cliente_id = cliente_por_telefono(
+                $bd,
+                $datos['nombre'],
+                $datos['telefono'],
+                $datos['correo']
+            );
 
             $direccion = $datos['tipo'] === 'delivery' ? $datos['direccion'] : null;
 
@@ -205,12 +218,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bd->prepare(
                     'UPDATE pedidos
                      SET cliente_id = ?, tipo = ?, direccion_entrega = ?, subtotal = ?, iva = ?,
-                         costo_envio = ?, total = ?, metodo_pago = ?, pagado = ?, notas = ?
+                         costo_envio = ?, total = ?, metodo_pago = ?, referencia_pago = ?,
+                         pagado = ?, notas = ?
                      WHERE pedido_id = ? AND restaurante_id = ?'
                 )->execute([
                     $cliente_id, $datos['tipo'], $direccion,
                     $totales['subtotal'], $totales['iva'], $totales['envio'], $totales['total'],
-                    $datos['pago'], $datos['pagado'], $datos['notas'] ?: null,
+                    $datos['pago'], $datos['comprobante'] ?: null,
+                    $datos['pagado'], $datos['notas'] ?: null,
                     $id, ID_RESTAURANTE,
                 ]);
 
@@ -248,21 +263,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             /* Pedido nuevo */
-            $verificar = $bd->prepare('SELECT 1 FROM pedidos WHERE codigo = ?');
-            do {
-                $codigo = 'SE-' . random_int(1000, 9999);
-                $verificar->execute([$codigo]);
-            } while ($verificar->fetch());
+            $codigo = codigo_pedido_libre($bd);
 
             $bd->prepare(
                 'INSERT INTO pedidos
                  (restaurante_id, cliente_id, codigo, tipo, direccion_entrega, subtotal, iva,
-                  costo_envio, total, metodo_pago, pagado, notas, fecha_pedido)
-                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
+                  costo_envio, total, metodo_pago, referencia_pago, pagado, notas, fecha_pedido)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
             )->execute([
                 ID_RESTAURANTE, $cliente_id, $codigo, $datos['tipo'], $direccion,
                 $totales['subtotal'], $totales['iva'], $totales['envio'], $totales['total'],
-                $datos['pago'], $datos['pagado'], $datos['notas'] ?: null, date('Y-m-d H:i:s'),
+                $datos['pago'], $datos['comprobante'] ?: null,
+                $datos['pagado'], $datos['notas'] ?: null, date('Y-m-d H:i:s'),
             ]);
             $nuevo_id = (int) $bd->lastInsertId();
 
@@ -299,14 +311,15 @@ $lineas = $pedido ? cargar_lineas($id) : [];
 /* Si no venimos de un POST fallido, el formulario muestra lo que hay en la base */
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $pedido) {
     $datos = [
-        'nombre'    => (string) $pedido['cliente_nombre'],
-        'telefono'  => (string) $pedido['cliente_telefono'],
-        'correo'    => (string) $pedido['cliente_correo'],
-        'tipo'      => $pedido['tipo'],
-        'pago'      => $pedido['metodo_pago'],
-        'direccion' => (string) $pedido['direccion_entrega'],
-        'notas'     => (string) $pedido['notas'],
-        'pagado'    => (int) $pedido['pagado'],
+        'nombre'      => (string) $pedido['cliente_nombre'],
+        'telefono'    => (string) $pedido['cliente_telefono'],
+        'correo'      => (string) $pedido['cliente_correo'],
+        'tipo'        => $pedido['tipo'],
+        'pago'        => $pedido['metodo_pago'],
+        'comprobante' => (string) $pedido['referencia_pago'],
+        'direccion'   => (string) $pedido['direccion_entrega'],
+        'notas'       => (string) $pedido['notas'],
+        'pagado'      => (int) $pedido['pagado'],
     ];
 }
 
@@ -404,6 +417,16 @@ $avisos = [
                placeholder="Sin cebolla, por favor">
       </label>
 
+      <label class="campo">Comprobante del SINPE <small>(si aplica)</small>
+        <input type="text" name="comprobante" maxlength="30" inputmode="numeric"
+               autocomplete="off" value="<?= esc($datos['comprobante']) ?>"
+               placeholder="Numero de documento de la transferencia">
+        <small class="ayuda">
+          Lo llena el cliente cuando pide por la web. Aca sirve para cotejar el
+          pago contra el banco antes de darlo por cobrado.
+        </small>
+      </label>
+
       <label class="casilla">
         <input type="checkbox" name="pagado" value="1" <?= $datos['pagado'] ? 'checked' : '' ?>>
         El pedido ya esta pagado
@@ -434,12 +457,12 @@ $avisos = [
             </tbody>
           </table>
         </div>
-        <p class="nota">Poné la cantidad en <b>0</b> para quitar un producto del pedido.
+        <p class="nota">Pone la cantidad en <b>0</b> para quitar un producto del pedido.
            El precio unitario queda como estaba el dia del pedido.</p>
       <?php endif; ?>
 
       <?php if (!$catalogo): ?>
-        <div class="vacio">No hay productos disponibles. Agregá alguno en la seccion Productos.</div>
+        <div class="vacio">No hay productos disponibles. Agrega alguno en la seccion Productos.</div>
       <?php else: ?>
         <h4 class="subtitulo" style="margin-top:18px"><?= $pedido ? 'Agregar mas productos' : 'Catalogo' ?></h4>
         <div class="tabla-scroll">
@@ -477,11 +500,18 @@ $avisos = [
       <?php endif; ?>
     </p>
 
-    <button class="boton boton-principal boton-bloque" type="submit">
-      <?= $pedido ? 'Guardar cambios' : 'Registrar pedido' ?>
-    </button>
+    <?php if (puede('pedidos.editar')): ?>
+      <button class="boton boton-principal boton-bloque" type="submit">
+        <?= $pedido ? 'Guardar cambios' : 'Registrar pedido' ?>
+      </button>
+    <?php else: ?>
+      <div class="aviso info" style="margin:12px 0 0">
+        Tu cuenta puede consultar los pedidos pero no modificarlos.
+      </div>
+    <?php endif; ?>
 
     <?php if ($pedido): ?>
+      <a class="boton boton-bloque" href="factura.php?id=<?= (int) $id ?>">Imprimir factura</a>
       <a class="enlace-centro" href="seguimiento.php?codigo=<?= urlencode($pedido['codigo']) ?>">
         Ver como lo ve el cliente
       </a>

@@ -70,11 +70,20 @@ saliera mal, se restaura importando ese archivo.
 
 | Pantalla                | Archivo              |
 |-------------------------|----------------------|
-| Inicio de sesión        | `ingresar.php`       |
-| Catálogo de productos   | `index.php`          |
+| Portada                 | `index.html`         |
+| Catálogo de productos   | `menu.php`           |
 | Carrito de compras      | `carrito.php`        |
 | Confirmación del pedido | `confirmar.php`      |
 | Seguimiento del pedido  | `seguimiento.php`    |
+| Inicio de sesión        | `ingresar.php`       |
+
+**La portada** (`index.html`) es lo primero que se ve al entrar a
+`http://localhost/sabor-express`. Es HTML puro, sin PHP: no consulta la base,
+así que se muestra aunque MySQL esté apagado. Desde ahí se entra al menú, al
+seguimiento y al acceso del personal.
+
+Por eso el catálogo pasó a llamarse `menu.php`: si siguiera siendo `index.php`,
+Apache lo serviría a él en vez de a la portada.
 
 **Panel de administración**
 
@@ -85,18 +94,28 @@ saliera mal, se restaura importando ese archivo.
 | Ficha del pedido               | `admin_pedido.php`     | Ver, editar o registrar un pedido nuevo |
 | Productos                      | `admin_productos.php`  | Alta, cambio y baja de productos, con imagen |
 | Reportes                       | `admin_reportes.php`   | 10 reportes gerenciales, descarga en Excel y CSV |
+| Logs del sistema               | `admin_logs.php`       | Consultar, filtrar, resumir, descargar y depurar la bitácora |
 
 Archivos de apoyo: `configuracion.php` (conexión y funciones comunes),
 `comunes/plantilla.php` (barra lateral y barra superior), `salir.php`
-(cierre de sesión), `recursos/estilos.css`, `base_datos.sql` (instala o
+(cierre de sesión), `recursos/estilos.css`, `recursos/fondos/` (las cuatro
+fotos de fondo de la portada y del login), `base_datos.sql` (instala o
 actualiza sin borrar) y `reiniciar_base.sql` (borra todo, solo si lo
 pedís).
 
 ## Qué puede hacer el administrador
 
-- **Ver movimientos.** Toda alta, cambio o baja queda registrada en la tabla
-  `movimientos`, con quién la hizo y cuándo. Se ve en el resumen y completa en
-  Reportes.
+- **Ver los logs del sistema.** Toda alta, cambio o baja queda registrada en la
+  tabla `movimientos`, con quién la hizo y cuándo. Los últimos se ven en el
+  resumen, y la pantalla **Logs** los deja consultar en serio: filtrar por
+  texto, entidad, acción, usuario y rango de fechas; ver el resumen del período
+  (registros, altas, cambios, bajas, usuarios distintos y días con actividad)
+  con el desglose por entidad y por usuario; descargar todo en Excel —con una
+  hoja de resumen y otra de detalle— o en CSV; y depurar la bitácora, sea un
+  registro suelto o todos los que cumplan el filtro que se esté viendo.
+  Los registros los escribe el sistema: no se pueden editar, solo consultar o
+  eliminar. Conviene descargarlos antes de depurarlos, porque borrarlos no
+  deshace nada de lo que ya pasó, solo borra la constancia.
 - **Gestionar productos.** Agregar uno nuevo con nombre, descripción,
   categoría, precio e imagen; editarlo; ocultarlo del menú o eliminarlo.
   Al eliminar un producto también se borra su imagen del disco, pero el
@@ -106,7 +125,10 @@ pedís).
   tipo y por rango de fechas; abrir la ficha completa; cambiar los datos del
   cliente, el tipo de entrega, la dirección, el método de pago, las notas y las
   cantidades de cada línea; agregar productos al pedido o quitarlos; eliminar
-  el pedido entero. Los totales se recalculan solos.
+  el pedido entero. Los totales se recalculan solos. Los botones **Excel** y
+  **CSV** de esa pantalla bajan exactamente lo que muestra el filtro puesto,
+  y traen todos los pedidos aunque en pantalla solo quepan los 200 más
+  recientes.
 - **Registrar pedidos a mano**, por ejemplo los que entran por teléfono.
 - **Descargar reportes** en Excel (`.xlsx`) o CSV. Son diez, todos con filtro por
   período (hoy, esta semana, este mes, últimos 3 meses, este año o un rango
@@ -143,7 +165,8 @@ tienen que llamarse exactamente como espera cada producto. Los nombres están en
 
 ## Flujo de prueba sugerido
 
-1. En el menú, agregá productos al carrito.
+1. Entrá a `http://localhost/sabor-express`: se abre la portada. Tocá
+   **Ver el menú** y agregá productos al carrito.
 2. En el carrito ajustá cantidades y seguí a la confirmación.
 3. Completá los datos. Probá con tipo **Delivery**: se pide la dirección y el
    total se recalcula solo con el costo de envío.
@@ -156,10 +179,13 @@ tienen que llamarse exactamente como espera cada producto. Los nombres están en
 
 ## Fotos de los platillos
 
-Cada producto tiene en `ruta_imagen` el archivo que le corresponde dentro de
-`recursos/imagenes/`. Mientras el archivo no exista, ese espacio se muestra en
-blanco. Guardá la imagen con el nombre esperado y aparece sola al recargar;
-la lista de nombres está en `recursos/imagenes/LEEME.txt`.
+Las 12 fotos de ejemplo **ya vienen** en `recursos/imagenes/` y `base_datos.sql`
+apunta a ellas, así que el menú se ve con fotos desde la primera importación.
+
+Cada producto guarda en `ruta_imagen` el archivo que le corresponde dentro de
+esa carpeta. Si alguna vez falta el archivo, ese espacio se muestra en blanco y
+la página sigue funcionando igual; la lista de nombres está en
+`recursos/imagenes/LEEME.txt`.
 
 ## Base de datos
 
@@ -212,6 +238,24 @@ pueden saltar desde el navegador, así que nunca se confía en ellos.
 | Dirección | Obligatoria si el pedido es delivery. Mínimo 10 caracteres. | `Avenida 5, Calle 3, San José` |
 | Notas | Opcional. Máximo 255 caracteres. | `Sin cebolla` |
 | Código de pedido | Formato `SE-` + 4 dígitos. Acepta minúsculas. | `SE-1548` |
+| Comprobante SINPE | **Obligatorio** en la tienda. Entre 6 y 25 dígitos; se guarda solo con números. | `4471028355` |
+
+## Cómo se cobra
+
+El método de pago depende de **quién toma el pedido**, porque solo en un caso hay alguien cobrando de verdad:
+
+| Canal | Métodos | Cómo nace el pedido |
+|---|---|---|
+| **Tienda** (el cliente, en la web) | Solo **SINPE** | Sin cobrar. El cliente transfiere y escribe el número de comprobante; sin ese dato el pedido no se genera. |
+| **Panel** (cajero o administrador) | Efectivo, tarjeta o SINPE | **Cobrado**, porque quien lo registra tiene al cliente enfrente o al teléfono. |
+
+**Tarjeta no se ofrece en la tienda**: aparece en el formulario desactivada, como *próximamente*, porque necesita una pasarela de pagos. El valor sigue en `METODOS_PAGO` y en el ENUM de la base —hay pedidos antiguos que lo usan— y el personal sí puede elegirlo, porque cobra con datáfono en el local.
+
+### Por qué el pedido de la web nace sin cobrar
+
+El número de comprobante es **lo que el cliente dice que pagó**, no una prueba: el sistema no puede consultarle al banco si la plata entró. Por eso el pedido queda en `pagado = 0` y alguien del personal coteja el comprobante contra la notificación del SINPE antes de darlo por cobrado. El filtro **Cobro → Pendientes** de la pantalla de Pedidos es esa lista de trabajo.
+
+Cuando se agregue la pasarela de pagos, esa verificación manual la hará ella: el pedido pasará a cobrado solo cuando el banco lo confirme. La estructura ya está lista para eso.
 
 El teléfono se **normaliza** a `8888-8888` antes de guardarlo. Esto importa
 porque `clientes` tiene `UNIQUE(restaurante_id, telefono)`: sin normalizar, el
@@ -230,3 +274,36 @@ mismo cliente se duplicaría solo por escribir el guion o no, o por usar `+506`.
   limpia de la sesión los productos borrados o marcados como no disponibles.
 - PHP y MySQL usan la misma zona horaria (`America/Costa_Rica`) y las fechas se
   escriben desde PHP, para que el conteo de "pedidos de hoy" sea correcto.
+- La cookie de sesión va con `HttpOnly` y `SameSite=Lax`.
+- El seguimiento pide **código y teléfono**. Los pedidos hechos desde ese mismo
+  navegador se abren solo con el código, porque quedan guardados en la sesión.
+  Sin esa regla alcanzaba con probar los 9.000 códigos posibles para leer la
+  dirección de entrega y las notas de cualquier cliente.
+- El texto que va dentro de un `confirm()` de JavaScript se escapa con
+  `esc_js()`, no con `esc()`. El navegador decodifica las entidades HTML antes
+  de que JavaScript lea el código, así que un producto con apóstrofo rompía el
+  aviso y el formulario se enviaba sin preguntar nada.
+- Crear el cliente por teléfono y sacar un código de pedido libre viven una
+  sola vez en `configuracion.php` (`cliente_por_telefono()` y
+  `codigo_pedido_libre()`), y los usan igual la tienda y el panel.
+- El guardado y la baja de productos, y la baja de pedidos, van dentro de una
+  transacción; las fotos se borran del disco solo después de que la base
+  confirma.
+- `MODO_DESARROLLO` en `configuracion.php` decide si la pantalla de "no hay
+  conexión" muestra el detalle técnico del error. En XAMPP conviene dejarlo en
+  `true`; en un servidor de verdad, en `false`.
+- La portada lleva su CSS dentro del propio `index.html`: es una sola página
+  con una estructura distinta a la del resto (no tiene barra lateral), así que
+  no ensucia `recursos/estilos.css` ni obliga al resto del sitio a cargar
+  estilos que no usa. Usa la misma paleta: grises y un único acento.
+- El logo vive una sola vez, en `recursos/logo.svg`, y ese mismo archivo hace
+  de icono del navegador en todas las pantallas. Al ser SVG se ve nítido a
+  cualquier tamaño y pesa menos de 1 KB.
+- Las pantallas del cliente (menú, carrito, mis pedidos y confirmación) llevan
+  la textura de fondo y las superficies translúcidas de la portada. Se activan
+  con la clase `cliente` que `comunes/plantilla.php` pone en el `<body>`. El
+  panel de administración queda liso a propósito: sus tablas son densas y
+  cualquier dibujo detrás estorba la lectura.
+- Las fotos de `recursos/fondos/` son decorativas y ninguna pantalla del panel
+  las administra. No confundirlas con `recursos/imagenes/`, que sí la maneja
+  el código de subida y donde borrar un producto borra su archivo.
