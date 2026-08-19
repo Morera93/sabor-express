@@ -105,9 +105,9 @@ pagina_inicio('Mis pedidos', 'seguimiento');
     <input type="tel" name="telefono" maxlength="20" inputmode="tel"
            title="El telefono con el que se hizo el pedido"
            value="<?= esc($telefono) ?>" placeholder="8888-8888">
-    <small class="ayuda">Solo si el pedido se hizo desde otro dispositivo.</small>
   </label>
   <button class="boton boton-principal" type="submit">Buscar</button>
+  <small class="ayuda">El telefono solo hace falta si el pedido se hizo desde otro dispositivo.</small>
 </form>
 
 <?php if ($formato_malo): ?>
