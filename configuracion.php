@@ -36,6 +36,9 @@ define('MAX_POR_PRODUCTO', 20);   // Tope de unidades por producto en el carrito
 const TIPOS_PEDIDO = ['llevar', 'delivery'];
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'sinpe'];
 
+/* Roles del personal, en el mismo orden que el ENUM de la tabla usuarios */
+const ROLES = ['admin', 'cajero'];
+
 /* Lo que puede elegir el CLIENTE en la tienda: solo SINPE.
    - Efectivo no aplica: nadie esta cobrando del otro lado de la pantalla.
    - Tarjeta necesita una pasarela de pagos, que todavia no existe. Se deja en
@@ -174,6 +177,11 @@ function etiqueta_pago($metodo): string
         'sinpe'    => 'Sinpe Movil',
     ];
     return $mapa[$metodo] ?? (string) $metodo;
+}
+
+function etiqueta_rol($rol): string
+{
+    return $rol === 'admin' ? 'Administrador' : 'Cajero';
 }
 
 function etiqueta_pagado($pagado): string
@@ -390,7 +398,8 @@ function usuario_actual(): ?array
    y no hay que ir a buscar comprobaciones repartidas por todo el proyecto.
 
    La idea de fondo: el cajero opera el dia a dia (toma pedidos, los edita y
-   cobra) pero no borra nada ni toca el catalogo. */
+   cobra) pero no borra nada, no toca el catalogo y no administra cuentas:
+   dar de alta un usuario es dar llaves del panel. */
 const PERMISOS = [
     'admin' => [
         'panel',
@@ -398,6 +407,7 @@ const PERMISOS = [
         'productos.ver', 'productos.editar', 'productos.eliminar',
         'reportes.ver',
         'logs.ver', 'logs.depurar',
+        'usuarios.ver', 'usuarios.editar', 'usuarios.eliminar',
     ],
     'cajero' => [
         'panel',

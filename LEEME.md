@@ -58,11 +58,17 @@ Es buena costumbre guardar una copia: phpMyAdmin → base `sabor_express` →
 pestaña **Exportar** → **Continuar**. Te baja un `.sql` con todo. Si algo
 saliera mal, se restaura importando ese archivo.
 
-## Cuenta de demostración (panel de administrador)
+## Cuentas de demostración (panel)
 
-| Correo                  | Contraseña |
-|-------------------------|------------|
-| admin@saborexpress.cr   | admin123   |
+| Correo                     | Contraseña | Rol           |
+|----------------------------|------------|---------------|
+| admin@saborexpress.cr      | admin123   | administrador |
+| ana.solis@saborexpress.cr  | cajero123  | cajero        |
+| bryan.mora@saborexpress.cr | cajero123  | cajero        |
+
+El cajero opera el día a día —toma pedidos, los edita y cobra— pero no borra
+pedidos, no toca el catálogo ni depura la bitácora. La tabla de permisos por
+rol está en `configuracion.php` (`PERMISOS`).
 
 ## Pantallas
 
@@ -95,6 +101,7 @@ Apache lo serviría a él en vez de a la portada.
 | Productos                      | `admin_productos.php`  | Alta, cambio y baja de productos, con imagen |
 | Reportes                       | `admin_reportes.php`   | 10 reportes gerenciales, descarga en Excel y CSV |
 | Logs del sistema               | `admin_logs.php`       | Consultar, filtrar, resumir, descargar y depurar la bitácora |
+| Usuarios                       | `admin_usuarios.php`   | Alta, cambio, baja y acceso del personal (solo administrador) |
 
 Archivos de apoyo: `configuracion.php` (conexión y funciones comunes),
 `comunes/plantilla.php` (barra lateral y barra superior), `salir.php`
@@ -116,6 +123,18 @@ pedís).
   Los registros los escribe el sistema: no se pueden editar, solo consultar o
   eliminar. Conviene descargarlos antes de depurarlos, porque borrarlos no
   deshace nada de lo que ya pasó, solo borra la constancia.
+- **Administrar el personal.** La pantalla **Usuarios** da de alta cuentas
+  nuevas, corrige las que ya existen, les cambia el rol, les quita el acceso o
+  las elimina. La contraseña se guarda con `password_hash`: al editar se puede
+  dejar en blanco para no tocarla, y nunca se muestra la actual porque no hay
+  forma de recuperarla desde el hash, solo de reemplazarla. Quitar el acceso
+  (`activo = 0`) es la baja recomendada: la persona deja de entrar pero su
+  nombre sigue apareciendo en la bitácora. Eliminar la cuenta tampoco borra su
+  historial —`movimientos.usuario_id` está declarado `ON DELETE SET NULL`— pero
+  esos registros quedan sin dueño. La pantalla no deja que un administrador se
+  elimine, se quite el acceso ni se baje a cajero a sí mismo, y tampoco que el
+  último administrador activo quede fuera: sin ese candado el panel se podía
+  cerrar para todos, sin forma de volver a abrirlo desde la aplicación.
 - **Gestionar productos.** Agregar uno nuevo con nombre, descripción,
   categoría, precio e imagen; editarlo; ocultarlo del menú o eliminarlo.
   Al eliminar un producto también se borra su imagen del disco, pero el

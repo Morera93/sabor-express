@@ -70,6 +70,7 @@ function pagina_inicio(string $titulo, string $activo = ''): void
               'admin-productos' => ['admin_productos.php', 'Productos', 'productos.ver'],
               'admin-reportes'  => ['admin_reportes.php',  'Reportes',  'reportes.ver'],
               'admin-logs'      => ['admin_logs.php',      'Logs',      'logs.ver'],
+              'admin-usuarios'  => ['admin_usuarios.php',  'Usuarios',  'usuarios.ver'],
           ];
           foreach ($secciones_admin as $clave => [$url, $texto, $permiso]):
               if (!puede($permiso)) {

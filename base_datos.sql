@@ -169,13 +169,24 @@ SELECT * FROM (
 ) AS semilla
 WHERE NOT EXISTS (SELECT 1 FROM restaurantes);
 
--- Usuario administrador | correo: admin@saborexpress.cr | contrasena: admin123
+-- Personal del sistema (las contrasenas van con hash bcrypt, nunca en claro)
+--   admin@saborexpress.cr      | admin123  | administrador
+--   ana.solis@saborexpress.cr  | cajero123 | cajero
+--   bryan.mora@saborexpress.cr | cajero123 | cajero
 INSERT INTO usuarios (usuario_id, restaurante_id, nombre, correo, contrasena, rol)
 SELECT * FROM (
-  SELECT 1 AS usuario_id, 1 AS restaurante_id, 'Administrador' AS nombre,
-         'admin@saborexpress.cr' AS correo,
-         '$2y$10$XgCkpcocZFPdBPOEZ2YfcufGK6hnyelfn5K1CzA.zxJ6YGRnq/X0y' AS contrasena,
-         'admin' AS rol
+            SELECT 1 AS usuario_id, 1 AS restaurante_id, 'Administrador' AS nombre,
+                   'admin@saborexpress.cr' AS correo,
+                   '$2y$10$XgCkpcocZFPdBPOEZ2YfcufGK6hnyelfn5K1CzA.zxJ6YGRnq/X0y' AS contrasena,
+                   'admin' AS rol
+  UNION ALL SELECT 2, 1, 'Ana Solis Vargas',
+                   'ana.solis@saborexpress.cr',
+                   '$2y$10$2ly.oUHucshRGNvcSTk5l.jnDgQdpENiT6H.NopHY.ZupKnO550/O',
+                   'cajero'
+  UNION ALL SELECT 3, 1, 'Bryan Mora Jimenez',
+                   'bryan.mora@saborexpress.cr',
+                   '$2y$10$HHWLkj3rgxrz1YNOIp80pOCYOOkkNIrm8ON0TA6ZHzAr8//DQwIiS',
+                   'cajero'
 ) AS semilla
 WHERE NOT EXISTS (SELECT 1 FROM usuarios);
 
